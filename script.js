@@ -10,11 +10,13 @@
      JS 6a talking to the AI (calls the Netlify Function)
      JS 6b AI drafts (post or caption)
      JS 6c quick capture (voice, photo of notes → notes per infusion)
-     JS 7  drawing the Log screen
-     JS 8  drawing the Notebook screen
-     JS 9  switching screens and small messages
-     JS 10 events (clicks and typing)
-     JS 11 start
+     JS 7  unsaved work (drafts) and the status line
+     JS 8  drawing the Log screen
+     JS 9  Notes / Draft view
+     JS 10 drawing the Notebook screen
+     JS 11 switching screens, messages, Undo
+     JS 12 events (clicks and typing)
+     JS 13 start
    The AI calls go through netlify/functions/chat.js, which holds
    the OpenAI key on the server. Search for "Was: \"// AQUI ENTRA A IA\""
    to find the three places that used to show example results.
@@ -39,12 +41,12 @@ const LIQUOR = [
   ['Green',  '#b7c96a']
 ];
 
-// Seasons in Japanese colours: kanji, name, colour, colour name
+// Seasons in Japanese colours: kanji, name, colour, light tint for the header, colour name
 const SEASONS = {
-  winter: { kanji: '冬', name: 'Winter', color: '#2e4b71', colorName: '藍 ai' },
-  spring: { kanji: '春', name: 'Spring', color: '#d9849b', colorName: '桜 sakura' },
-  summer: { kanji: '夏', name: 'Summer', color: '#3f8f68', colorName: '若竹 wakatake' },
-  autumn: { kanji: '秋', name: 'Autumn', color: '#a35e47', colorName: '柿渋 kakishibu' }
+  winter: { kanji: '冬', name: 'Winter', color: '#2e4b71', tint: '#a1aebf', colorName: '藍 ai' },
+  spring: { kanji: '春', name: 'Spring', color: '#d9849b', tint: '#eec8d2', colorName: '桜 sakura' },
+  summer: { kanji: '夏', name: 'Summer', color: '#3f8f68', tint: '#a9cdbb', colorName: '若竹 wakatake' },
+  autumn: { kanji: '秋', name: 'Autumn', color: '#a35e47', tint: '#d6b7ac', colorName: '柿渋 kakishibu' }
 };
 
 // Example tastings shown the first time, so the app isn't empty
@@ -159,10 +161,11 @@ function seasonGroup(isoDate) {
   return { key: season + '-' + startYear, label, season };
 }
 
-// Paints the header in today's season colour
+// Paints the header in today's season colour (light tint, strong line under it)
 function applyCurrentSeason() {
   const s = SEASONS[seasonOf(null)];
   document.documentElement.style.setProperty('--season', s.color);
+  document.documentElement.style.setProperty('--season-tint', s.tint);
   $('seasonKanji').textContent = s.kanji;
 }
 
@@ -540,12 +543,83 @@ function renderCaptureResult() {
       <button class="btn small primary" id="captureUse">Use these notes</button>
       <button class="btn small ghost" id="captureDiscard">Discard</button>
     </div>
-    <p class="why">This replaces the infusions below. You can edit everything after.</p>`;
+    <p class="why">This replaces the infusions below. You can undo it, and edit everything after.</p>`;
 }
 
 
 /* ===========================================================
-   JS 7 · DRAWING THE LOG SCREEN
+   JS 7 · UNSAVED WORK (drafts) AND THE STATUS LINE
+   Every change to the open tasting is kept straight away as a
+   draft on this device, so leaving the screen, opening another
+   tasting or reloading never loses anything. The draft only
+   becomes part of the notebook when you press Save.
+   =========================================================== */
+
+const DRAFTS_KEY = 'steepnotes.drafts';   // { tastingId: { data, base, isNew, at } }
+const LAST_KEY = 'steepnotes.last';       // id of the tasting that was open last
+
+let drafts = {};
+try { drafts = JSON.parse(readSetting(DRAFTS_KEY) || '{}') || {}; } catch (e) { drafts = {}; }
+
+let baseline = '';        // the open tasting as it was when opened or last saved (JSON)
+let lastSavedAt = null;   // time of the last Save in this visit
+
+const asJson = (t) => JSON.stringify(t);
+const isDirty = () => asJson(current) !== baseline;
+
+function storeDrafts() {
+  try { localStorage.setItem(DRAFTS_KEY, JSON.stringify(drafts)); }
+  catch (e) { /* storage full or blocked: the draft lives only in memory this visit */ }
+}
+
+// Called after every change: keep or drop the draft, then update the status line
+function keepDraft() {
+  if (isDirty()) {
+    drafts[current.id] = { data: copyOf(current), base: baseline, isNew: !isEditing, at: Date.now() };
+  } else {
+    delete drafts[current.id];
+  }
+  storeDrafts();
+  writeSetting(LAST_KEY, current.id);
+  renderStatus();
+}
+
+// Opens a tasting in the form (a saved one, a draft, or a new blank one)
+function openTasting(tasting, editing) {
+  const draft = drafts[tasting.id];
+  if (draft) {                       // unsaved changes waiting: bring them back
+    current = copyOf(draft.data);
+    baseline = draft.base;
+    isEditing = !draft.isNew;
+  } else {
+    current = copyOf(tasting);
+    baseline = asJson(current);
+    isEditing = editing;
+  }
+  lastSavedAt = null;
+  confirmingDelete = false;
+  setView('notes');
+  renderLog();
+  writeSetting(LAST_KEY, current.id);
+}
+
+function renderStatus() {
+  const dirty = isDirty();
+  const msg = $('saveMsg');
+  if (!msg.flashing) {
+    msg.textContent = dirty ? 'Unsaved changes, kept on this device'
+      : lastSavedAt ? 'Saved · ' + lastSavedAt
+      : isEditing ? 'Saved on this device'
+      : 'Not in your notebook yet';
+  }
+  msg.classList.toggle('dirty', dirty);
+  $('logDot').hidden = !dirty;
+  renderDeleteArea();
+}
+
+
+/* ===========================================================
+   JS 8 · DRAWING THE LOG SCREEN
    Each render… function rebuilds one part of the screen
    from "current".
    =========================================================== */
@@ -564,7 +638,7 @@ function renderLog() {
   $('fTemp').value = current.temp;
   $('brewBox').open = Boolean(current.grams || current.ml || current.temp);
 
-  $('captureBox').open = !isEditing;   // open for a new tasting, closed when editing
+  $('captureBox').open = !isEditing;   // open for a new tasting, folded when editing
   captureResult = null;
   renderCaptureResult();
   showMsg($('captureMsg'), '');
@@ -574,7 +648,6 @@ function renderLog() {
   renderStars();
   renderPhoto();
   renderMarkdown();
-  renderDeleteArea();
 }
 
 // A small SVG cup filled with the liquor colour
@@ -591,22 +664,30 @@ function renderCups() {
   $('cups').innerHTML = current.infusions.map((inf, i) => cupSvg(inf.color, i)).join('');
 }
 
+// One card per infusion: seconds, Best, ⋯ menu, labelled notes, cup colour as a radio group
 function renderInfusions() {
   $('infusions').innerHTML = current.infusions.map((inf, i) => `
     <div class="infusion">
       <div class="infusion-head">
-        <b>${ordinal(i + 1)} infusion</b>
+        <b id="infTitle${i}">${ordinal(i + 1)} infusion</b>
         <span class="infusion-tools">
-          <input class="seconds" type="text" inputmode="numeric" placeholder="sec" aria-label="Steep time in seconds"
-                 data-seconds="${i}" value="${escapeHtml(inf.seconds)}">
-          <button class="best" data-best="${i}" aria-pressed="${inf.best}">Best</button>
-          ${current.infusions.length > 1 ? `<button class="btn ghost" data-remove="${i}" aria-label="Remove">×</button>` : ''}
+          <span class="seconds-field">
+            <input class="seconds" type="text" inputmode="numeric" placeholder="sec" aria-label="${ordinal(i + 1)} infusion, steep time in seconds"
+                   data-seconds="${i}" value="${escapeHtml(inf.seconds)}"><span aria-hidden="true">s</span>
+          </span>
+          <button class="best" data-best="${i}" aria-pressed="${inf.best}" aria-label="Best infusion">${inf.best ? '★' : '☆'} Best</button>
+          ${current.infusions.length > 1 ? `
+          <button class="more" data-more="${i}" aria-haspopup="true" aria-expanded="false" aria-label="More for ${ordinal(i + 1)} infusion">⋯</button>
+          <span class="menu" id="menu${i}" hidden><button data-remove="${i}">Remove infusion</button></span>` : ''}
         </span>
       </div>
+      <label for="notes${i}">Notes</label>
       <textarea id="notes${i}" data-notes="${i}" placeholder="Dry leaf · aroma · colour · taste · finish">${escapeHtml(inf.notes)}</textarea>
-      <div class="swatches" role="group" aria-label="Liquor colour">
+      <span class="label" id="cupLabel${i}">Cup colour: <span class="chosen">${LIQUOR[inf.color][0]}</span></span>
+      <div class="swatches" role="radiogroup" aria-labelledby="cupLabel${i}">
         ${LIQUOR.map(([label, color], j) =>
-          `<button data-inf="${i}" data-color="${j}" style="background:${color}" title="${label}" aria-label="${label}" aria-pressed="${inf.color === j}"></button>`
+          `<button role="radio" data-inf="${i}" data-color="${j}" style="background:${color}" title="${label}" aria-label="${label}"
+                   aria-checked="${inf.color === j}" tabindex="${inf.color === j ? 0 : -1}"></button>`
         ).join('')}
       </div>
     </div>`).join('');
@@ -615,8 +696,8 @@ function renderInfusions() {
 
 function renderStars() {
   $('stars').innerHTML = [1, 2, 3, 4, 5].map((n) => `
-    <button data-rating="${n}" class="${n <= current.rating ? 'on' : ''}" aria-label="${n} of 5">
-      <svg viewBox="0 0 24 24" width="30" height="30"><path fill="currentColor" d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.7 7-6.3-3.8-6.3 3.8 1.7-7L2 9.2l7.1-.6z"/></svg>
+    <button data-rating="${n}" class="${n <= current.rating ? 'on' : ''}" aria-label="${n} of 5" aria-pressed="${n === current.rating}">
+      <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.7 7-6.3-3.8-6.3 3.8 1.7-7L2 9.2l7.1-.6z"/></svg>
     </button>`).join('');
 }
 
@@ -628,6 +709,7 @@ function renderPhoto() {
   $('photoNote').hidden = !hasPhoto;
 }
 
+// Called after every change: redraws the draft and keeps the unsaved work
 function renderMarkdown() {
   $('markdownOut').textContent = makeDraft(current, format);
 
@@ -637,36 +719,70 @@ function renderMarkdown() {
     : ai.basedOn === fingerprint(current) ? 'AI draft.'
     : 'AI draft. Your notes changed since, so write again to update it.';
   $('templateBtn').hidden = !ai;
+  $('copyBtn').textContent = format === 'caption' ? 'Copy caption' : 'Copy post';
+
+  keepDraft();
 }
 
+// Bottom bar, left of Save: "Discard changes" when there are some, "Delete" for saved tastings
 function renderDeleteArea() {
-  if (!isEditing) { $('deleteArea').innerHTML = ''; return; }
-  $('deleteArea').innerHTML = confirmingDelete
-    ? `<span class="confirm">Delete for good? <button class="btn danger" id="deleteYes">Delete</button><button class="btn ghost" id="deleteNo">Keep</button></span>`
-    : `<button class="btn ghost" id="deleteBtn">Delete</button>`;
+  const area = $('deleteArea');
+  if (view === 'draft') { area.innerHTML = ''; return; }   // keep the bar short in Draft
+  if (confirmingDelete) {
+    area.innerHTML = `<span class="confirm">Delete for good? <button class="btn danger" id="deleteYes">Delete</button><button class="btn ghost" id="deleteNo">Keep</button></span>`;
+    return;
+  }
+  area.innerHTML =
+    (isDirty() ? `<button class="btn ghost" id="discardBtn">Discard changes</button>` : '') +
+    (isEditing && !isDirty() ? `<button class="btn ghost" id="deleteBtn">Delete</button>` : '');
 }
 
 
 /* ===========================================================
-   JS 8 · DRAWING THE NOTEBOOK SCREEN
+   JS 9 · NOTES / DRAFT VIEW
+   =========================================================== */
+
+let view = 'notes';
+
+function setView(name) {
+  view = name;
+  const isDraft = name === 'draft';
+  $('panelNotes').hidden = isDraft;
+  $('panelDraft').hidden = !isDraft;
+  $('tabNotes').setAttribute('aria-selected', !isDraft);
+  $('tabDraft').setAttribute('aria-selected', isDraft);
+  $('tabNotes').tabIndex = isDraft ? -1 : 0;
+  $('tabDraft').tabIndex = isDraft ? 0 : -1;
+  // Bottom bar: Notes → Save is the main action. Draft → Copy is, Save stays next to it.
+  $('copyBtn').hidden = !isDraft;
+  $('saveBtn').classList.toggle('primary', !isDraft);
+  renderDeleteArea();
+}
+
+
+/* ===========================================================
+   JS 10 · DRAWING THE NOTEBOOK SCREEN
    Tastings sorted newest first, grouped by season.
+   Unsaved new tastings show up too, marked "Draft".
    =========================================================== */
 
 function renderBook() {
+  const unsavedNew = Object.values(drafts).filter((d) => d.isNew).map((d) => ({ ...d.data, _draft: true }));
+  const entries = book.concat(unsavedNew);
   const total = book.length;
   const samples = book.filter((b) => b.sample).length;
-  $('bookSummary').textContent = total
+  $('bookSummary').textContent = (total
     ? `${total} tasting${total > 1 ? 's' : ''} on this device${samples ? `, ${samples} of them sample${samples > 1 ? 's' : ''} you can delete` : ''}.`
-    : 'Nothing logged yet.';
+    : 'Nothing logged yet.') + (unsavedNew.length ? ` ${unsavedNew.length} unsaved draft${unsavedNew.length > 1 ? 's' : ''}.` : '');
   $('hemisphere').value = hemisphere;
 
-  if (!total) {
+  if (!entries.length) {
     $('seasonGroups').innerHTML = '<div class="empty">Your tastings will show up here.</div>';
     return;
   }
 
   // 1. Sort newest first
-  const sorted = book.slice().sort((a, b) => b.date.localeCompare(a.date));
+  const sorted = entries.slice().sort((a, b) => b.date.localeCompare(a.date));
 
   // 2. Put them into season groups (keeps the newest-first order)
   const groups = [];
@@ -678,7 +794,10 @@ function renderBook() {
   });
 
   // 3. Build the HTML
-  const card = (t) => `
+  const card = (t) => {
+    const tag = t._draft ? '<span class="draft-tag">Draft, not saved</span>'
+      : drafts[t.id] ? '<span class="draft-tag">Unsaved changes</span>' : '';
+    return `
     <button class="card" data-id="${escapeHtml(t.id)}" style="--c:${SEASONS[seasonOf(t.date)].color}">
       ${t.photo ? `<img src="${escapeHtml(t.photo)}" alt="">` : ''}
       <div>
@@ -686,9 +805,10 @@ function renderBook() {
         <p>${escapeHtml([t.vendor, niceDate(t.date)].filter(Boolean).join(' · '))}</p>
         ${t.takeaway ? `<p>${escapeHtml(t.takeaway)}</p>` : ''}
         <div class="card-cups">${t.infusions.map((inf) => `<i style="background:${LIQUOR[inf.color][1]}"></i>`).join('')}</div>
-        ${t.sample ? '<span class="sample-tag">Sample</span>' : ''}
+        ${t.sample ? '<span class="sample-tag">Sample</span>' : ''}${tag}
       </div>
     </button>`;
+  };
 
   $('seasonGroups').innerHTML = groups.map((g) => {
     const s = SEASONS[g.season];
@@ -706,7 +826,7 @@ function renderBook() {
 
 
 /* ===========================================================
-   JS 9 · SWITCHING SCREENS AND SMALL MESSAGES
+   JS 11 · SWITCHING SCREENS, MESSAGES, UNDO
    =========================================================== */
 
 function showScreen(name) {
@@ -716,29 +836,34 @@ function showScreen(name) {
   $('saveBar').hidden = !isLog;
   $('tabLog').setAttribute('aria-pressed', isLog);
   $('tabBook').setAttribute('aria-pressed', !isLog);
-  if (!isLog) renderBook();
+  if (!isLog) { renderBook(); hideToast(); }
   window.scrollTo(0, 0);
 }
 
-// Shows a message for 2 seconds, then goes back to the default text
+// Shows a message for 2 seconds, then goes back to the normal status
 function flash(element, text, defaultText = '') {
   element.classList.remove('error');
   element.textContent = text;
+  element.flashing = true;
   clearTimeout(element.timer);
-  element.timer = setTimeout(() => { element.textContent = defaultText; }, 2200);
+  element.timer = setTimeout(() => {
+    element.flashing = false;
+    element.textContent = defaultText;
+    if (element === $('saveMsg')) renderStatus();
+  }, 2200);
 }
 
 // Copies text; if the browser refuses, selects it so you can copy by hand
 async function copyText(text, messageEl) {
   try {
     await navigator.clipboard.writeText(text);
-    flash(messageEl, 'Copied', 'Stored on this device');
+    flash(messageEl, 'Copied');
   } catch (e) {
     const range = document.createRange();
     range.selectNodeContents($('markdownOut'));
     getSelection().removeAllRanges();
     getSelection().addRange(range);
-    flash(messageEl, 'Selected. Copy with your keyboard', 'Stored on this device');
+    flash(messageEl, 'Selected. Copy with your keyboard');
   }
 }
 
@@ -752,14 +877,44 @@ function downloadFile(fileName, text) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
+// Undo message: shows for 10 seconds; "Undo" runs the function you pass
+let undoAction = null;
+function showToast(text, onUndo) {
+  undoAction = onUndo;
+  $('toastText').textContent = text;
+  $('toast').hidden = false;
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(hideToast, 10000);
+}
+function hideToast() { $('toast').hidden = true; undoAction = null; }
+$('toastUndo').onclick = () => { if (undoAction) undoAction(); hideToast(); };
+
+// Keeps --header-h and --bar-h in CSS up to date, so focus never hides behind them
+function measureBars() {
+  const root = document.documentElement.style;
+  root.setProperty('--header-h', document.querySelector('header').offsetHeight + 'px');
+  if (!$('saveBar').hidden) root.setProperty('--bar-h', $('saveBar').offsetHeight + 'px');
+}
+window.addEventListener('resize', measureBars);
+
 
 /* ===========================================================
-   JS 10 · EVENTS (what happens when you click or type)
+   JS 12 · EVENTS (what happens when you click or type)
    =========================================================== */
 
-// Tabs
-$('tabLog').onclick = () => showScreen('log');
+// Log / Notebook
+$('tabLog').onclick = () => { showScreen('log'); measureBars(); };
 $('tabBook').onclick = () => showScreen('book');
+
+// Notes / Draft (click, or arrow keys like any tab list)
+$('tabNotes').onclick = () => setView('notes');
+$('tabDraft').onclick = () => { setView('draft'); window.scrollTo(0, 0); };
+document.querySelector('.view-switch').addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  const next = view === 'notes' ? 'draft' : 'notes';
+  setView(next);
+  $(next === 'notes' ? 'tabNotes' : 'tabDraft').focus();
+});
 
 // Simple text fields: copy what you type into "current"
 const fieldMap = { fTea: 'tea', fVendor: 'vendor', fDate: 'date', fTakeaway: 'takeaway', fGrams: 'grams', fMl: 'ml', fTemp: 'temp' };
@@ -774,11 +929,23 @@ Object.entries(fieldMap).forEach(([inputId, key]) => {
 $('infusions').addEventListener('input', (e) => {
   const el = e.target;
   if (el.dataset.notes !== undefined) current.infusions[el.dataset.notes].notes = el.value;
-  if (el.dataset.seconds !== undefined) current.infusions[el.dataset.seconds].seconds = el.value;
+  if (el.dataset.seconds !== undefined) current.infusions[el.dataset.seconds].seconds = el.value.replace(/\D/g, '');
   renderMarkdown();
 });
 
-// Clicks inside an infusion (Best, remove, colour)
+function closeMenus() {
+  document.querySelectorAll('.menu').forEach((m) => { m.hidden = true; });
+  document.querySelectorAll('.more').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+}
+
+function chooseColour(i, j, focus) {
+  current.infusions[i].color = j;
+  renderInfusions();
+  renderMarkdown();
+  if (focus) document.querySelector(`[data-inf="${i}"][data-color="${j}"]`).focus();
+}
+
+// Clicks inside an infusion (Best, ⋯, Remove, colour)
 $('infusions').addEventListener('click', (e) => {
   const button = e.target.closest('button');
   if (!button) return;
@@ -789,16 +956,49 @@ $('infusions').addEventListener('click', (e) => {
     current.infusions.forEach((inf) => { inf.best = false; });
     current.infusions[i].best = turnOn;
     renderInfusions();
-  } else if (button.dataset.remove !== undefined) {
-    current.infusions.splice(Number(button.dataset.remove), 1);
+    renderMarkdown();
+    document.querySelector(`[data-best="${i}"]`).focus();
+  } else if (button.dataset.more !== undefined) {
+    const menu = $('menu' + button.dataset.more);
+    const open = menu.hidden;
+    closeMenus();
+    menu.hidden = !open;
+    button.setAttribute('aria-expanded', open);
+    if (open) menu.querySelector('button').focus();
+  } else if (button.dataset.remove !== undefined) {   // remove, with Undo
+    const i = Number(button.dataset.remove);
+    const before = copyOf(current.infusions);
+    current.infusions.splice(i, 1);
     renderInfusions();
+    renderMarkdown();
+    showToast('Removed the ' + ordinal(i + 1) + ' infusion', () => {
+      current.infusions = before;
+      renderInfusions();
+      renderMarkdown();
+    });
   } else if (button.dataset.color !== undefined) {
-    current.infusions[button.dataset.inf].color = Number(button.dataset.color);
-    button.parentNode.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === button));
-    renderCups();
+    chooseColour(Number(button.dataset.inf), Number(button.dataset.color), true);
   }
-  renderMarkdown();
 });
+
+// Arrow keys inside a colour group move the choice; Escape closes a ⋯ menu
+$('infusions').addEventListener('keydown', (e) => {
+  const el = e.target;
+  if (e.key === 'Escape') {
+    const open = document.querySelector('.menu:not([hidden])');
+    if (open) { closeMenus(); open.previousElementSibling.focus(); }
+    return;
+  }
+  if (el.dataset.color === undefined) return;
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const j = (Number(el.dataset.color) + step + LIQUOR.length) % LIQUOR.length;
+  chooseColour(Number(el.dataset.inf), j, true);
+});
+
+// Clicking anywhere else closes an open ⋯ menu
+document.addEventListener('click', (e) => { if (!e.target.closest('.infusion-tools')) closeMenus(); });
 
 // Add an infusion (starts with the same colour as the previous one)
 $('addInfusion').onclick = () => {
@@ -817,6 +1017,7 @@ $('stars').onclick = (e) => {
   current.rating = current.rating === n ? 0 : n;
   renderStars();
   renderMarkdown();
+  document.querySelector(`[data-rating="${n}"]`).focus();
 };
 
 // Photo: shrink it to max 900px so it fits in browser storage
@@ -836,13 +1037,13 @@ $('photoInput').onchange = (e) => {
     renderPhoto();
     renderMarkdown();
   };
-  img.onerror = () => flash($('saveMsg'), 'That file could not be read as an image', 'Stored on this device');
+  img.onerror = () => flash($('saveMsg'), 'That file could not be read as an image');
   img.src = url;
   e.target.value = '';
 };
 $('photoRemove').onclick = () => { current.photo = ''; renderPhoto(); renderMarkdown(); };
 
-// Blog post / Instagram caption switch
+// Post / Caption switch
 document.querySelectorAll('[data-format]').forEach((button) => {
   button.onclick = () => {
     format = button.dataset.format;
@@ -851,19 +1052,26 @@ document.querySelectorAll('[data-format]').forEach((button) => {
   };
 });
 
-// Quick capture
+// Quick capture (Dictate is hidden where the browser can't do it)
+if (!SpeechRecognition) $('voiceBtn').hidden = true;
 $('voiceBtn').onclick = captureVoice;
 $('notesPhotoInput').onchange = (e) => { capturePhoto(e.target.files[0]); e.target.value = ''; };
 $('captureBtn').onclick = makeInfusionNotes;
 $('captureResult').onclick = (e) => {
-  if (e.target.id === 'captureUse') {
+  if (e.target.id === 'captureUse') {                 // replace the infusions, with Undo
+    const before = copyOf(current.infusions);
+    const count = captureResult.length;
     current.infusions = captureResult;
     captureResult = null;
     $('captureText').value = '';
     renderCaptureResult();
     renderInfusions();
     renderMarkdown();
-    flash($('captureMsg'), 'Notes added below');
+    showToast('Replaced with ' + count + ' infusion' + (count > 1 ? 's' : '') + ' from your notes', () => {
+      current.infusions = before;
+      renderInfusions();
+      renderMarkdown();
+    });
   }
   if (e.target.id === 'captureDiscard') { captureResult = null; renderCaptureResult(); }
 };
@@ -885,10 +1093,11 @@ $('downloadAllBtn').onclick = () => {
   flash($('bookMsg'), 'Downloaded');
 };
 
-// Save
-$('saveBtn').onclick = () => {
+// Save (button, or Ctrl/⌘ + S anywhere on the Log screen)
+function saveTasting() {
   if (!current.tea.trim()) {
-    flash($('saveMsg'), 'Give the tea a name first', 'Stored on this device');
+    flash($('saveMsg'), 'Give the tea a name first');
+    setView('notes');
     $('fTea').focus();
     return;
   }
@@ -899,46 +1108,66 @@ $('saveBtn').onclick = () => {
   const ok = saveBook(book);
   current = entry;
   isEditing = true;
-  renderDeleteArea();
-  flash($('saveMsg'), ok ? 'Saved' : 'Saved for this visit only. Storage is full or blocked', 'Stored on this device');
-};
+  baseline = asJson(current);
+  lastSavedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  delete drafts[current.id];
+  storeDrafts();
+  $('logTitle').textContent = 'Edit tasting';
+  renderStatus();
+  if (!ok) flash($('saveMsg'), 'Saved for this visit only. Storage is full or blocked');
+}
+$('saveBtn').onclick = saveTasting;
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && !$('viewLog').hidden) {
+    e.preventDefault();
+    saveTasting();
+  }
+});
 
-// Delete, with an "are you sure?" step
+// Discard changes (with Undo) and Delete (with an "are you sure?" step)
 $('deleteArea').onclick = (e) => {
   const id = e.target.id;
+  if (id === 'discardBtn') {
+    const unsaved = copyOf(current);
+    const wasEditing = isEditing;
+    current = JSON.parse(baseline);
+    renderLog();
+    showToast('Changes discarded', () => {
+      current = unsaved;
+      isEditing = wasEditing;
+      renderLog();
+    });
+  }
   if (id === 'deleteBtn') { confirmingDelete = true; renderDeleteArea(); }
   if (id === 'deleteNo')  { confirmingDelete = false; renderDeleteArea(); }
   if (id === 'deleteYes') {
     book = book.filter((b) => b.id !== current.id);
     saveBook(book);
-    current = blankTasting();
-    isEditing = false;
-    confirmingDelete = false;
-    renderLog();
+    delete drafts[current.id];
+    storeDrafts();
+    openTasting(blankTasting(), false);
     showScreen('book');
   }
 };
 
 // Notebook: new tasting, open a card, change hemisphere
 $('newBtn').onclick = () => {
-  current = blankTasting();
-  isEditing = false;
-  confirmingDelete = false;
-  renderLog();
+  openTasting(blankTasting(), false);
   showScreen('log');
+  measureBars();
   $('fTea').focus();
 };
 
 $('seasonGroups').onclick = (e) => {
   const card = e.target.closest('.card');
   if (!card) return;
-  const found = book.find((b) => b.id === card.dataset.id);
-  if (!found) return;
-  current = copyOf(found);
-  isEditing = true;
-  confirmingDelete = false;
-  renderLog();
+  const id = card.dataset.id;
+  const saved = book.find((b) => b.id === id);
+  const draft = drafts[id];
+  if (!saved && !draft) return;
+  openTasting(saved || draft.data, Boolean(saved));
   showScreen('log');
+  measureBars();
 };
 
 $('hemisphere').onchange = (e) => {
@@ -950,13 +1179,17 @@ $('hemisphere').onchange = (e) => {
 
 
 /* ===========================================================
-   JS 11 · START
-   Runs once when the page opens.
+   JS 13 · START
+   Runs once when the page opens: brings back the tasting you
+   were working on, or starts a new one (never opens a sample).
    =========================================================== */
 
 applyCurrentSeason();
-if (book[0]) {                // open the first tasting so the form isn't empty
-  current = copyOf(book[0]);
-  isEditing = true;
+const lastId = readSetting(LAST_KEY);
+if (lastId && drafts[lastId]) {
+  const saved = book.find((b) => b.id === lastId);
+  openTasting(saved || drafts[lastId].data, Boolean(saved));
+} else {
+  openTasting(blankTasting(), false);
 }
-renderLog();
+measureBars();

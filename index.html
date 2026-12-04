@@ -3,7 +3,7 @@
   STEEP NOTES · a tea tasting notebook
   ------------------------------------------------------------
   Three files, no frameworks, no server:
-    index.html   the structure (this file): header, Log screen, Notebook screen, save bar
+    index.html   the structure (this file): header, Log screen (Notes / Draft), Notebook screen, action bar
     style.css    the look: colours, fonts, layout, phone and desktop sizes
     script.js    the behaviour: saving, seasons, Markdown drafts, buttons
 
@@ -45,118 +45,120 @@
         <h1>Steep Notes</h1>
       </div>
       <span class="season-kanji" id="seasonKanji" aria-hidden="true">冬</span>
-      <nav>
-        <button id="tabLog" aria-pressed="true">Log</button>
+      <nav aria-label="Screens">
+        <button id="tabLog" aria-pressed="true">Log<span class="unsaved-dot" id="logDot" hidden><span class="visually-hidden"> (unsaved changes)</span></span></button>
         <button id="tabBook" aria-pressed="false">Notebook</button>
       </nav>
     </div>
   </header>
 
-  <main class="wrap">
+  <main class="wrap" id="main">
     <!-- =========================================================
          HTML 2 · LOG SCREEN (write a tasting)
          ========================================================= -->
     <section id="viewLog">
-      <div class="log-grid">
+      <p class="tasting-no"><span id="tastingNo">TASTING NO. 01</span></p>
+      <h2 id="logTitle">New tasting</h2>
 
-        <!-- Left column: the form -->
-        <div>
-          <p class="tasting-no"><span id="tastingNo">TASTING NO. 01</span></p>
-          <h2 id="logTitle">New tasting</h2>
-          <p class="sub">Name the tea, add a line per steep, copy the draft.</p>
+      <!-- Notes / Draft switch: the same on phone and desktop.
+           Notes = the form. Draft = the blog post or caption, ready to copy. -->
+      <div class="view-switch" role="tablist" aria-label="Tasting view">
+        <button role="tab" id="tabNotes" aria-selected="true" aria-controls="panelNotes">Notes</button>
+        <button role="tab" id="tabDraft" aria-selected="false" aria-controls="panelDraft" tabindex="-1">Draft</button>
+      </div>
 
-          <!-- Quick capture: talk or snap your paper notes, get notes per infusion.
-               The AI is not connected yet, so it shows an example result. -->
-          <details class="capture" id="captureBox" open>
-            <summary>
-              Quick capture
-              <span class="ai-tag">AI</span>
-            </summary>
-            <p class="capture-help">Talk, or take a photo of your paper notes, while you drink. Steep Notes turns them into notes per infusion.</p>
-            <div class="capture-actions">
-              <button class="btn small" id="voiceBtn" aria-pressed="false">Dictate</button>
-              <label class="btn small" for="notesPhotoInput" id="notesPhotoLabel">Photo of notes</label>
-              <input id="notesPhotoInput" type="file" accept="image/*" capture="environment" class="visually-hidden">
-            </div>
-            <label for="captureText" class="visually-hidden">Rough notes</label>
-            <textarea id="captureText" placeholder="Or type rough notes, e.g. first one floral and thin, second sweeter, pear…"></textarea>
-            <div class="capture-actions">
-              <button class="btn small primary" id="captureBtn">Make infusion notes</button>
-              <span class="note" id="captureMsg" style="margin:0" role="status" aria-live="polite"></span>
-            </div>
+      <!-- ===== NOTES PANEL (the form) ===== -->
+      <div id="panelNotes" role="tabpanel" aria-labelledby="tabNotes">
 
-            <!-- Filled by JavaScript with the (example) result -->
-            <div class="capture-result" id="captureResult" hidden></div>
-          </details>
-
-          <div class="two-cols">
-            <div><label for="fTea">Tea</label><input id="fTea" type="text" placeholder="e.g. Lishan oolong" autocomplete="off"></div>
-            <div><label for="fDate">Date</label><input id="fDate" type="date"></div>
+        <!-- Quick capture: talk or snap your paper notes, get notes per infusion -->
+        <details class="capture" id="captureBox" open>
+          <summary>
+            Quick capture
+            <span class="ai-tag">AI</span>
+          </summary>
+          <p class="capture-help">Talk, or take a photo of your paper notes, while you drink. Steep Notes turns them into notes per infusion.</p>
+          <div class="capture-actions">
+            <!-- Hidden by script.js in browsers without dictation (Firefox) -->
+            <button class="btn" id="voiceBtn" aria-pressed="false">Dictate</button>
+            <label class="btn" for="notesPhotoInput" id="notesPhotoLabel">Photo of notes</label>
+            <input id="notesPhotoInput" type="file" accept="image/*" capture="environment" class="visually-hidden">
+          </div>
+          <label for="captureText" class="visually-hidden">Rough notes</label>
+          <textarea id="captureText" placeholder="Or type rough notes, e.g. first one floral and thin, second sweeter, pear…"></textarea>
+          <div class="capture-actions">
+            <button class="btn primary" id="captureBtn">Make infusion notes</button>
+            <span class="note" id="captureMsg" style="margin:0" role="status" aria-live="polite"></span>
           </div>
 
-          <div class="field">
-            <label for="fVendor">Vendor or origin <span class="muted">(optional)</span></label>
-            <input id="fVendor" type="text" placeholder="e.g. Taiwan, spring 2026">
-          </div>
+          <!-- Filled by JavaScript with the AI result -->
+          <div class="capture-result" id="captureResult" hidden></div>
+        </details>
 
-          <details id="brewBox">
-            <summary>Brewing <span class="muted">(optional)</span></summary>
-            <div class="three-cols">
-              <div><label for="fGrams">Leaf, g</label><input id="fGrams" type="text" inputmode="decimal" placeholder="5"></div>
-              <div><label for="fMl">Water, ml</label><input id="fMl" type="text" inputmode="numeric" placeholder="100"></div>
-              <div><label for="fTemp">Temp, °C</label><input id="fTemp" type="text" inputmode="numeric" placeholder="95"></div>
-            </div>
-          </details>
-
-          <!-- Filled by JavaScript: one cup per infusion -->
-          <div class="cups" id="cups" aria-label="Cup colours by infusion"></div>
-
-          <!-- Filled by JavaScript: one box per infusion -->
-          <div id="infusions"></div>
-          <button class="btn add-infusion" id="addInfusion">+ Add infusion</button>
-
-          <div class="field">
-            <label for="fTakeaway">Takeaway</label>
-            <input id="fTakeaway" type="text" placeholder="One line you'd say to a friend">
-          </div>
-
-          <div class="field">
-            <label>Rating</label>
-            <div class="stars" id="stars"></div>
-          </div>
-
-          <div class="field">
-            <label>Photo <span class="muted">(optional)</span></label>
-            <div class="photo">
-              <img id="photoImg" alt="" hidden>
-              <label class="btn" for="photoInput" style="margin:0">Add photo</label>
-              <input id="photoInput" type="file" accept="image/*">
-              <button class="btn ghost" id="photoRemove" hidden>Remove</button>
-            </div>
-          </div>
+        <div class="two-cols">
+          <div><label for="fTea">Tea</label><input id="fTea" type="text" placeholder="e.g. Lishan oolong" autocomplete="off"></div>
+          <div><label for="fDate">Date</label><input id="fDate" type="date"></div>
         </div>
 
-        <!-- Right column: the Markdown draft -->
-        <div class="preview-col">
-          <div class="preview">
-            <div class="preview-tabs">
-              <button class="btn small" data-format="post" aria-pressed="true">Blog post</button>
-              <button class="btn small" data-format="caption" aria-pressed="false">Instagram caption</button>
-              <span class="spacer"></span>
-              <button class="btn small" id="downloadBtn">Download .md</button>
-              <button class="btn small primary" id="copyBtn">Copy</button>
-            </div>
-            <pre id="markdownOut"></pre>
-          </div>
-          <!-- AI draft: the template stays live while you type; this asks the AI for a better draft -->
-          <div class="ai-draft">
-            <button class="btn small" id="aiDraftBtn"><span class="ai-tag">AI</span> Write with AI</button>
-            <button class="btn small ghost" id="templateBtn" hidden>Back to template</button>
-            <span class="note" id="aiDraftState" style="margin:0"></span>
-          </div>
-          <p class="note" id="aiDraftMsg" role="status" aria-live="polite"></p>
-          <p class="note" id="photoNote" hidden>The photo stays on this device. The Markdown links to it by file name, so attach it when you publish.</p>
+        <div class="field">
+          <label for="fVendor">Vendor or origin <span class="muted">(optional)</span></label>
+          <input id="fVendor" type="text" placeholder="e.g. Taiwan, spring 2026">
         </div>
+
+        <details id="brewBox">
+          <summary>Brewing <span class="muted">(optional)</span></summary>
+          <div class="three-cols">
+            <div><label for="fGrams">Leaf, g</label><input id="fGrams" type="text" inputmode="decimal" placeholder="5"></div>
+            <div><label for="fMl">Water, ml</label><input id="fMl" type="text" inputmode="numeric" placeholder="100"></div>
+            <div><label for="fTemp">Temp, °C</label><input id="fTemp" type="text" inputmode="numeric" placeholder="95"></div>
+          </div>
+        </details>
+
+        <!-- Filled by JavaScript: one cup per infusion -->
+        <div class="cups" id="cups" aria-hidden="true"></div>
+
+        <!-- Filled by JavaScript: one card per infusion -->
+        <div id="infusions"></div>
+        <button class="btn add-infusion" id="addInfusion">+ Add infusion</button>
+
+        <div class="field">
+          <label for="fTakeaway">Takeaway</label>
+          <input id="fTakeaway" type="text" placeholder="One line you'd say to a friend">
+        </div>
+
+        <div class="field" role="group" aria-labelledby="ratingLabel">
+          <span class="label" id="ratingLabel">Rating</span>
+          <div class="stars" id="stars"></div>
+        </div>
+
+        <div class="field" role="group" aria-labelledby="photoLabel">
+          <span class="label" id="photoLabel">Photo <span class="muted">(optional)</span></span>
+          <div class="photo">
+            <img id="photoImg" alt="Photo of this tea" hidden>
+            <label class="btn" for="photoInput" style="margin:0">Add photo</label>
+            <input id="photoInput" type="file" accept="image/*" class="visually-hidden">
+            <button class="btn ghost" id="photoRemove" hidden>Remove photo</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== DRAFT PANEL (post or caption) ===== -->
+      <div id="panelDraft" role="tabpanel" aria-labelledby="tabDraft" hidden>
+        <div class="draft-tools">
+          <div class="format-switch" role="group" aria-label="Draft format">
+            <button class="btn small" data-format="post" aria-pressed="true">Post</button>
+            <button class="btn small" data-format="caption" aria-pressed="false">Caption</button>
+          </div>
+          <span class="spacer"></span>
+          <button class="btn small" id="aiDraftBtn"><span class="ai-tag" aria-hidden="true">AI</span> Write with AI</button>
+          <button class="btn small" id="downloadBtn">Download .md</button>
+        </div>
+        <pre id="markdownOut" tabindex="0" aria-label="Draft text"></pre>
+        <div class="ai-draft">
+          <span class="note" id="aiDraftState" style="margin:0"></span>
+          <button class="btn small ghost" id="templateBtn" hidden>Back to template</button>
+        </div>
+        <p class="note" id="aiDraftMsg" role="status" aria-live="polite"></p>
+        <p class="note" id="photoNote" hidden>The photo stays on this device. The Markdown links to it by file name, so attach it when you publish.</p>
       </div>
     </section>
 
@@ -169,7 +171,7 @@
       <div class="toolbar">
         <button class="btn primary" id="newBtn">+ New tasting</button>
         <button class="btn" id="downloadAllBtn">Download all (.md)</button>
-        <span class="note" id="bookMsg" style="margin:0"></span>
+        <span class="note" id="bookMsg" style="margin:0" role="status" aria-live="polite"></span>
         <label class="hemisphere" for="hemisphere">Seasons for
           <select id="hemisphere">
             <option value="north">Northern hemisphere</option>
@@ -183,14 +185,22 @@
   </main>
 
   <!-- =========================================================
-       HTML 4 · SAVE BAR (bottom of the Log screen)
+       HTML 4 · ACTION BAR (bottom of the Log screen)
+       Notes view: Save. Draft view: Save + Copy.
        ========================================================= -->
   <div class="save-bar" id="saveBar">
-    <div class="wrap">
-      <span class="save-msg" id="saveMsg">Stored on this device</span>
+    <div class="wrap narrow">
+      <span class="save-msg" id="saveMsg" role="status" aria-live="polite"></span>
       <span id="deleteArea"></span>
-      <button class="btn primary" id="saveBtn">Save tasting</button>
+      <button class="btn" id="saveBtn">Save</button>
+      <button class="btn primary" id="copyBtn" hidden>Copy post</button>
     </div>
+  </div>
+
+  <!-- Small message at the bottom with an Undo button (after replacing or removing infusions) -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+    <span id="toastText"></span>
+    <button id="toastUndo">Undo</button>
   </div>
 
 <!-- All the behaviour lives in script.js. Loaded last, so the HTML above already exists. -->

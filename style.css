@@ -11,12 +11,27 @@
   --line: #e6e1d8;      /* borders */
   --panel: #f8f6f1;     /* light boxes */
   --paper: #fbf6ec;     /* text on coloured backgrounds */
-  --seal: #c77f62;      /* terracotta, used for "Best" and stars */
+  --seal: #a8604a;      /* terracotta, used for "Best", stars and "Sample" (4.7:1 on white) */
   --gold: #e6c88a;      /* gold brush highlight */
   --danger: #a4462e;    /* delete */
 
-  /* Season colour. JavaScript changes --season when the season changes. */
+  /* Season colours. JavaScript changes them when the season changes.
+     --season is the strong colour (line under the header, Notebook stripes),
+     --season-tint is the light version the header is painted with (dark text on it). */
   --season: #2e4b71;
+  --season-tint: #a1aebf;
+
+  /* Actions (buttons, focus ring, active tab) are indigo all year,
+     so contrast never depends on the season */
+  --action: #2e4b71;
+  --action-hover: #233a58;
+
+  /* Edges of text fields: dark enough to find them (3.4:1) */
+  --field-line: #948a7a;
+
+  /* Heights of the sticky header and the bottom bar, so focus never hides behind them */
+  --header-h: 76px;
+  --bar-h: 72px;
 
   /* Fonts */
   --font-text: 'Quicksand', system-ui, sans-serif;
@@ -27,6 +42,9 @@
    CSS 2 · BASICS
    ========================================================= */
 * { box-sizing: border-box; min-width: 0; }
+
+/* When the keyboard moves focus, keep the focused field clear of the header and the bottom bar */
+html { scroll-padding-top: calc(var(--header-h) + 12px); scroll-padding-bottom: calc(var(--bar-h) + 16px); }
 
 html, body { margin: 0; }
 
@@ -60,8 +78,9 @@ header {
   position: sticky;            /* stays at the top while you scroll */
   top: 0;
   z-index: 5;
-  background: var(--season);   /* the season colour */
-  color: var(--paper);
+  background: var(--season-tint);            /* light season colour */
+  border-bottom: 4px solid var(--season);    /* full-strength season line */
+  color: var(--ink);                         /* dark text: readable in every season */
 }
 
 .bar {
@@ -77,7 +96,7 @@ header {
 .seal {
   width: 38px; height: 38px;
   border-radius: 6px;
-  background: var(--paper);
+  background: #fff;
   color: var(--season);
   font: 14px/1.05 var(--font-kanji);
   text-align: center;
@@ -87,22 +106,27 @@ header {
 h1 { font-size: 24px; margin: 0; white-space: nowrap; }
 
 /* Big kanji of the current season (冬, 春, 夏, 秋) */
-.season-kanji { font: 28px/1 var(--font-kanji); margin-left: auto; opacity: .85; }
+.season-kanji { font: 28px/1 var(--font-kanji); margin-left: auto; }
 
 /* Log / Notebook tabs */
 nav {
   display: flex; gap: 4px; padding: 4px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, .16);
+  background: rgba(42, 38, 32, .08);
 }
 nav button {
   border: 0; background: none; cursor: pointer;
   font: 600 15px var(--font-text);
-  color: var(--paper);
-  padding: 8px 14px; min-height: 40px;
+  color: var(--ink);
+  padding: 8px 14px; min-height: 44px;
   border-radius: 999px;
+  position: relative;
 }
-nav button[aria-pressed="true"] { background: var(--paper); color: var(--season); }
+nav button:hover { background: rgba(42, 38, 32, .08); }
+nav button[aria-pressed="true"] { background: var(--action); color: var(--paper); }
+
+/* Small gold dot on "Log" when the open tasting has unsaved changes */
+.unsaved-dot { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 2px var(--season-tint); }
 
 /* On small phones the season kanji is hidden to make room */
 @media (max-width: 430px) {
@@ -116,20 +140,20 @@ main { padding-block: 20px 120px; }
 /* =========================================================
    CSS 4 · FORM FIELDS AND BUTTONS
    ========================================================= */
-label { display: block; font-weight: 600; font-size: 14px; margin: 0 0 6px; }
+label, .label { display: block; font-weight: 600; font-size: 14px; margin: 0 0 6px; }
 
 input[type=text], input[type=date], textarea, select {
   width: 100%;
   font: 16px var(--font-text);   /* 16px avoids the zoom on iPhone */
   color: var(--ink);
   background: var(--bg);
-  border: 1.5px solid var(--line);
+  border: 1.5px solid var(--field-line);
   border-radius: 10px;
   padding: 10px 12px;
 }
 textarea { resize: vertical; min-height: 64px; }
 input:focus, textarea:focus, select:focus, button:focus-visible {
-  outline: 2px solid var(--season); outline-offset: 1px;
+  outline: 2px solid var(--action); outline-offset: 2px;
 }
 
 .field { margin-bottom: 14px; }
@@ -150,7 +174,9 @@ summary { cursor: pointer; font-weight: 600; font-size: 14px; }
   border: 1.5px solid var(--line);
   background: var(--bg); color: var(--ink);
 }
-.btn.primary { background: var(--season); border-color: var(--season); color: var(--paper); }
+.btn:hover { background: var(--panel); border-color: var(--field-line); }
+.btn.primary { background: var(--action); border-color: var(--action); color: var(--paper); }
+.btn.primary:hover { background: var(--action-hover); border-color: var(--action-hover); }
 .btn.ghost { border-color: transparent; background: none; color: var(--soft); min-height: 36px; padding: 6px 10px; }
 .btn.danger { color: var(--danger); border-color: var(--danger); }
 .btn.small { min-height: 36px; padding: 6px 12px; font-size: 14px; }
@@ -160,12 +186,22 @@ summary { cursor: pointer; font-weight: 600; font-size: 14px; }
    CSS 5 · LOG SCREEN
    ========================================================= */
 
-/* Two columns on a laptop (form | Markdown), one column on a phone */
-.log-grid { display: grid; gap: 24px; }
-@media (min-width: 900px) {
-  .log-grid { grid-template-columns: 1.1fr 1fr; }
-  .preview-col { position: sticky; top: 96px; align-self: start; }
+/* One column on every screen. On a laptop it stays about 720px wide and centred,
+   so the line length stays comfortable and the bottom bar lines up with it. */
+#viewLog { max-width: 760px; margin-inline: auto; }
+.wrap.narrow { max-width: calc(760px + 2 * max(4vw, 16px)); }   /* same width as the column, plus its side margins */
+
+/* Notes / Draft switch */
+.view-switch {
+  display: flex; border: 1.5px solid var(--action); border-radius: 999px; overflow: hidden;
+  margin: 4px 0 18px; max-width: 360px;
 }
+.view-switch button {
+  flex: 1; min-height: 44px; border: 0; background: var(--bg); color: var(--action);
+  font: 600 15px var(--font-text); cursor: pointer;
+}
+.view-switch button:hover { background: var(--panel); }
+.view-switch button[aria-selected="true"] { background: var(--action); color: var(--paper); }
 
 /* "TASTING NO. 03" label with a gold highlight */
 .tasting-no { font: 600 14px var(--font-kanji); letter-spacing: .06em; margin: 0 0 8px; }
@@ -178,39 +214,65 @@ summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 
 /* One box per infusion */
 .infusion { border: 1px solid var(--line); border-radius: 18px; padding: 12px; margin-bottom: 10px; background: var(--panel); }
-.infusion-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
-.infusion-tools { display: flex; gap: 6px; align-items: center; }
-.seconds { width: 76px !important; padding: 6px 8px !important; font-size: 15px !important; }
+.infusion-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+.infusion-tools { display: flex; gap: 6px; align-items: center; position: relative; }
+
+/* Seconds field with a fixed "s" after it */
+.seconds-field { position: relative; display: inline-flex; align-items: center; }
+.seconds-field span { position: absolute; right: 10px; color: var(--soft); font-size: 15px; pointer-events: none; }
+.seconds { width: 82px !important; min-height: 44px; padding: 8px 24px 8px 10px !important; font-size: 16px !important; }
 
 .best {
   border: 1.5px solid var(--line); background: var(--bg); color: var(--soft);
-  border-radius: 999px; padding: 4px 10px; min-height: 32px;
+  border-radius: 999px; padding: 6px 14px; min-height: 44px;
   font: 600 13px var(--font-text); cursor: pointer;
 }
+.best:hover { border-color: var(--field-line); }
 .best[aria-pressed="true"] { background: var(--seal); border-color: var(--seal); color: #fff; }
 
-/* Liquor colour swatches */
-.swatches { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-.swatches button { width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; }
-.swatches button[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 2px var(--bg); }
+/* "⋯" menu with Remove */
+.more { width: 44px; height: 44px; border: 0; border-radius: 10px; background: none; color: var(--soft); font-size: 20px; cursor: pointer; }
+.more:hover, .more[aria-expanded="true"] { background: var(--bg); }
+.menu {
+  position: absolute; right: 0; top: 48px; z-index: 3; min-width: 180px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 6px;
+  box-shadow: 0 8px 24px rgba(42, 38, 32, .14);
+}
+.menu button { display: block; width: 100%; text-align: left; min-height: 44px; border: 0; background: none; border-radius: 8px; padding: 8px 10px; font: 600 15px var(--font-text); color: var(--danger); cursor: pointer; }
+.menu button:hover, .menu button:focus-visible { background: var(--panel); }
 
-.add-infusion { width: 100%; border-style: dashed; color: var(--season); margin-bottom: 16px; }
+.infusion .label { margin-top: 10px; }
+
+/* Cup colour: a radio group (arrow keys move between colours, Tab skips the group) */
+.swatches { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.swatches button {
+  width: 36px; height: 36px; border-radius: 50%; padding: 0; cursor: pointer;
+  border: 1.5px solid rgba(42, 38, 32, .35);      /* edge so pale colours are visible */
+}
+.swatches button:hover { transform: scale(1.08); }
+.swatches button[aria-checked="true"] { outline: 2.5px solid var(--ink); outline-offset: 3px; }
+.label .chosen { font-weight: 500; color: var(--soft); }
+
+.add-infusion { width: 100%; border-style: dashed; border-color: var(--field-line); color: var(--action); margin-bottom: 16px; }
 
 /* Star rating */
 .stars { display: flex; gap: 4px; }
-.stars button { width: 40px; height: 40px; border: 0; background: none; padding: 4px; cursor: pointer; color: var(--line); }
+.stars button { width: 44px; height: 44px; border: 0; background: none; padding: 4px; cursor: pointer; color: #cfc7b8; border-radius: 8px; }
+.stars button:hover { background: var(--panel); }
 .stars button.on { color: var(--seal); }
 
 /* Photo */
 .photo { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .photo img { width: 84px; height: 84px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
-.photo input { display: none; }
 
-/* Markdown preview box */
-.preview { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
-.preview-tabs { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
-.preview-tabs .spacer { flex: 1; }
-pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.55 ui-monospace, Menlo, monospace; margin: 0; max-height: 60vh; overflow: auto; }
+/* Draft panel: tools on one line, then the text at full height (no inner scroll) */
+.draft-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.draft-tools .spacer { flex: 1; }
+.format-switch { display: flex; gap: 6px; }
+pre {
+  white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.6 ui-monospace, Menlo, monospace; margin: 0;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px;
+}
 .note { font-size: 13px; color: var(--soft); margin-top: 10px; }
 
 /* Save bar fixed at the bottom of the screen */
@@ -219,8 +281,21 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.55 ui-monospa
   background: var(--bg); border-top: 1px solid var(--line);
   padding-block: 12px calc(12px + env(safe-area-inset-bottom, 0px));
 }
-.save-bar .wrap { display: flex; gap: 10px; align-items: center; justify-content: flex-end; }
+.save-bar .wrap { display: flex; gap: 10px; align-items: center; justify-content: flex-end; margin: 0 auto; }
 .save-msg { margin-right: auto; color: var(--soft); font-size: 14px; }
+.save-msg.dirty::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); margin-right: 6px; vertical-align: 1px; }
+
+/* Undo message, just above the bottom bar */
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 6;
+  bottom: calc(var(--bar-h) + 12px + env(safe-area-inset-bottom, 0px));
+  width: min(560px, calc(100% - 32px));
+  display: flex; align-items: center; gap: 12px;
+  background: var(--ink); color: var(--paper); border-radius: 12px; padding: 8px 8px 8px 14px; font-size: 15px;
+}
+.toast span { flex: 1; }
+.toast button { min-height: 40px; border: 0; border-radius: 8px; background: none; color: var(--gold); font: 700 15px var(--font-text); padding: 0 12px; cursor: pointer; }
+.toast button:hover { background: rgba(255, 255, 255, .1); }
 .confirm { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--danger); font-size: 14px; }
 
 /* =========================================================
@@ -253,13 +328,14 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.55 ui-monospa
   border: 1px solid var(--line); border-left: 5px solid var(--c);
   border-radius: 14px; padding: 14px;
 }
-.card:hover { border-color: var(--c); }
+.card:hover { border-color: var(--c); background: var(--panel); }
 .card img { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; flex: 0 0 auto; }
 .card h3 { margin: 0; font-size: 18px; font-weight: 700; }
 .card p { margin: 2px 0 0; color: var(--soft); font-size: 14px; }
 .card-cups { display: flex; gap: 4px; margin-top: 8px; }
 .card-cups i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--line); display: block; }
-.sample-tag { font-size: 13px; font-weight: 600; color: var(--seal); }
+.sample-tag { font-size: 13px; font-weight: 600; color: var(--seal); margin-right: 8px; }
+.draft-tag { font-size: 13px; font-weight: 600; color: var(--ink); background: var(--gold); border-radius: 999px; padding: 0 8px; }
 .empty { border: 1.5px dashed var(--line); border-radius: 14px; padding: 28px; text-align: center; color: var(--soft); }
 
 /* =========================================================
@@ -347,3 +423,11 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.55 ui-monospa
 
 /* Dictate button while listening */
 #voiceBtn[aria-pressed="true"] { background: var(--seal); border-color: var(--seal); color: #fff; }
+
+/* =========================================================
+   CSS 10 · SMALL SCREENS FOR THE NEW PARTS
+   ========================================================= */
+@media (max-width: 480px) {
+  .view-switch { max-width: none; }
+  .draft-tools .spacer { display: none; }
+}
