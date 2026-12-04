@@ -1,6 +1,6 @@
 # Steep Notes
 
-A tea tasting notebook in a single HTML page. Log a tasting one infusion at a time, then turn it into a blog post or an Instagram caption in Markdown.
+A tea tasting notebook that runs in your browser. Log a tasting one infusion at a time, then turn it into a blog post or an Instagram caption in Markdown.
 
 - **Three files:** `index.html` (structure), `style.css` (look) and `script.js` (behaviour), in plain HTML, CSS and JavaScript. No frameworks, no build step, no server.
 - **To use it:** download the three files into the same folder and double-click `index.html`. It opens in your browser.
