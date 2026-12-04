@@ -6,14 +6,18 @@
      JS 3  seasons
      JS 4  saving and loading (localStorage)
      JS 5  app state
-     JS 6  Markdown drafts            ← AI will go here (draft)
-     JS 6b quick capture              ← AI will go here (voice / photo)
+     JS 6  Markdown templates (work offline)
+     JS 6a talking to the AI (calls the Netlify Function)
+     JS 6b AI drafts (post or caption)
+     JS 6c quick capture (voice, photo of notes → notes per infusion)
      JS 7  drawing the Log screen
      JS 8  drawing the Notebook screen
      JS 9  switching screens and small messages
      JS 10 events (clicks and typing)
      JS 11 start
-   Search for "AQUI ENTRA A IA" to find every place where AI will go.
+   The AI calls go through netlify/functions/chat.js, which holds
+   the OpenAI key on the server. Search for "Was: \"// AQUI ENTRA A IA\""
+   to find the three places that used to show example results.
    =========================================================== */
 
 /* ===========================================================
@@ -289,62 +293,238 @@ function toMarkdown(t, kind) {
 }
 
 
-// The draft shown in the preview, copied and downloaded.
-// Today it is the template above. Later, AI will write it.
-function makeDraft(t, kind) {
-  // AQUI ENTRA A IA
-  // Send the tasting (t) and the kind ('post' or 'caption') to the AI,
-  // with a few of the person's past posts so it writes in their voice.
-  // Until then, the template result is the example.
-  return toMarkdown(t, kind);
+/* ===========================================================
+   JS 6a · TALKING TO THE AI
+   The browser never holds the OpenAI key. It calls our own
+   Netlify Function (netlify/functions/chat.js), which adds the
+   key on the server and calls OpenAI.
+   =========================================================== */
+
+const AI_URL = '/.netlify/functions/chat';
+
+// Sends one job to the function and returns its answer.
+// If anything fails, it throws an Error whose message is ready to show.
+async function callAI(payload) {
+  // Opened with a double-click (file://): there is no server, so no AI
+  if (location.protocol === 'file:') {
+    throw new Error('AI only works on the Netlify site. Everything else works offline.');
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 60000);   // give up after 60 s
+  let response;
+  try {
+    response = await fetch(AI_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: controller.signal
+    });
+  } catch (e) {
+    throw new Error(e.name === 'AbortError'
+      ? 'The AI took too long to answer. Try again.'
+      : 'No connection to the AI. Check your internet and try again.');
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (response.status === 404) {
+    throw new Error('The AI function was not found. It only runs on Netlify (or with "netlify dev").');
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || 'The AI could not answer (error ' + response.status + '). Try again.');
+  return data;
+}
+
+// Loading state for a button: disables it and swaps its label while waiting
+function setBusy(button, busy, busyLabel) {
+  if (busy) {
+    button.dataset.label = button.textContent;
+    button.textContent = busyLabel;
+  } else if (button.dataset.label) {
+    button.textContent = button.dataset.label;
+  }
+  button.disabled = busy;
+  button.setAttribute('aria-busy', busy);
+  button.classList.toggle('busy', busy);
+}
+
+// A message that stays until replaced (errors should not vanish after 2 seconds)
+function showMsg(element, text, isError = false) {
+  clearTimeout(element.timer);
+  element.textContent = text;
+  element.classList.toggle('error', isError);
 }
 
 
 /* ===========================================================
-   JS 6b · QUICK CAPTURE (voice or photo → notes per infusion)
-   No AI yet: each step shows an example result so you can
-   see the flow end to end.
+   JS 6b · AI DRAFTS (post or caption)
+   The template (JS 6) stays as the live preview while you type.
+   "Write with AI" asks the AI for a draft; that draft is kept
+   for this visit, per tasting and per format.
    =========================================================== */
 
-// What a dictation or a photo of paper notes might give back as raw text
-const EXAMPLE_TRANSCRIPT =
-  'ok first steep, 45 seconds, really floral, orchid, a bit thin. ' +
-  'second one 30 seconds, this is the one, sweet pea and a mineral thing, pale gold. ' +
-  'third, longer, buttery now, cooked greens, still sweet.';
+const aiDrafts = {};   // key "tastingId|post" → { text, basedOn }
 
-// What the AI might return: tidy notes, one per infusion
-const EXAMPLE_CAPTURE_RESULT = [
-  { notes: 'Floral, orchid. A little thin.',        seconds: '45', color: 0, best: false },
-  { notes: 'Sweet pea, mineral edge. The best one.', seconds: '30', color: 1, best: true },
-  { notes: 'Buttery, cooked greens, still sweet.',  seconds: '',   color: 2, best: false }
-];
+// A fingerprint of the tasting, to notice when the notes change after an AI draft
+function fingerprint(t) {
+  const { photo, ...rest } = t;
+  return JSON.stringify(rest);
+}
+
+// The draft shown in the preview, copied and downloaded:
+// the AI draft if there is one, otherwise the template.
+function makeDraft(t, kind) {
+  const ai = aiDrafts[t.id + '|' + kind];
+  return ai ? ai.text : toMarkdown(t, kind);
+}
+
+async function writeDraftWithAI() {
+  const button = $('aiDraftBtn');
+  const kind = format;
+  const tasting = copyOf(current);
+  if (!tasting.infusions.some((inf) => inf.notes.trim())) {
+    showMsg($('aiDraftMsg'), 'Add some notes first, so the AI has something to write from.', true);
+    return;
+  }
+  setBusy(button, true, 'Writing…');
+  showMsg($('aiDraftMsg'), 'The AI is writing your ' + (kind === 'caption' ? 'caption' : 'post') + '…');
+  try {
+    // Was: "// AQUI ENTRA A IA" (template only)
+    const data = await callAI({ task: 'draft', kind, tasting });
+    aiDrafts[tasting.id + '|' + kind] = { text: data.markdown, basedOn: fingerprint(tasting) };
+    showMsg($('aiDraftMsg'), '');
+    renderMarkdown();
+  } catch (error) {
+    showMsg($('aiDraftMsg'), error.message + ' The template draft is still here.', true);
+  } finally {
+    setBusy(button, false);
+  }
+}
+
+
+/* ===========================================================
+   JS 6c · QUICK CAPTURE (voice or photo → notes per infusion)
+   =========================================================== */
 
 let captureResult = null;   // the last result, waiting for "Use these notes"
 
-// Voice: today it pastes an example transcript
+// Voice: uses the browser's own dictation (Web Speech API).
+// It runs in the browser, needs no key and costs nothing.
+// Works in Chrome, Edge and Safari; not in Firefox.
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognizer = null;
+
 function captureVoice() {
-  // AQUI ENTRA A IA
-  // Record audio with the microphone and turn it into text (speech to text).
-  $('captureText').value = EXAMPLE_TRANSCRIPT;
-  flash($('captureMsg'), 'Example transcript added');
+  const button = $('voiceBtn');
+  if (!SpeechRecognition) {
+    showMsg($('captureMsg'), 'Dictation is not available in this browser. Try Chrome or Safari, or type your notes.', true);
+    return;
+  }
+  if (recognizer) { recognizer.stop(); return; }   // second tap = stop
+
+  recognizer = new SpeechRecognition();
+  recognizer.lang = navigator.language || 'en-GB';
+  recognizer.continuous = true;
+  recognizer.interimResults = false;
+  const before = $('captureText').value.trim();
+  let heard = '';
+
+  recognizer.onresult = (e) => {
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) heard += e.results[i][0].transcript.trim() + ' ';
+    }
+    $('captureText').value = (before ? before + '\n' : '') + heard.trim();
+  };
+  recognizer.onerror = (e) => {
+    const why = e.error === 'not-allowed' || e.error === 'service-not-allowed'
+      ? 'Microphone access was refused. Allow it in the browser settings, or type your notes.'
+      : e.error === 'no-speech' ? 'No speech heard. Try again closer to the microphone.'
+      : 'Dictation stopped (' + e.error + '). Try again, or type your notes.';
+    showMsg($('captureMsg'), why, true);
+  };
+  recognizer.onend = () => {
+    recognizer = null;
+    button.textContent = 'Dictate';
+    button.setAttribute('aria-pressed', 'false');
+    if (!$('captureMsg').classList.contains('error')) showMsg($('captureMsg'), heard ? 'Got it. Check the text, then make infusion notes.' : '');
+  };
+
+  recognizer.start();
+  button.textContent = 'Stop';
+  button.setAttribute('aria-pressed', 'true');
+  showMsg($('captureMsg'), 'Listening… tap Stop when you are done.');
 }
 
-// Photo of paper notes: today it pastes the same example text
-function capturePhoto(file) {
+// Shrinks a photo to max 1600px JPEG, so it uploads fast and fits the function's limit
+function shrinkPhoto(file, maxSize = 1600) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('That file could not be read as an image.')); };
+    img.src = url;
+  });
+}
+
+// Photo of paper notes: the AI reads the handwriting into the text box,
+// so you can fix anything it misread before making infusion notes
+async function capturePhoto(file) {
   if (!file) return;
-  // AQUI ENTRA A IA
-  // Send the photo to the AI to read the handwriting (OCR).
-  $('captureText').value = EXAMPLE_TRANSCRIPT;
-  flash($('captureMsg'), 'Example text read from "' + file.name + '"');
+  const label = $('notesPhotoLabel');
+  label.classList.add('busy');
+  label.setAttribute('aria-disabled', 'true');
+  $('voiceBtn').disabled = true;
+  showMsg($('captureMsg'), 'Reading your notes…');
+  try {
+    const image = await shrinkPhoto(file);
+    // Was: "// AQUI ENTRA A IA" (example text)
+    const data = await callAI({ task: 'read', image });
+    if (data.unreadable || !data.text) {
+      showMsg($('captureMsg'), 'The AI could not read that photo. Try a sharper, well-lit one.', true);
+      return;
+    }
+    const before = $('captureText').value.trim();
+    $('captureText').value = (before ? before + '\n' : '') + data.text;
+    showMsg($('captureMsg'), 'Read. Check the text, then make infusion notes.');
+  } catch (error) {
+    showMsg($('captureMsg'), error.message, true);
+  } finally {
+    label.classList.remove('busy');
+    label.removeAttribute('aria-disabled');
+    $('voiceBtn').disabled = false;
+  }
 }
 
-// Rough text → notes per infusion
-function notesFromCapture(roughText) {
-  // AQUI ENTRA A IA
-  // Send roughText to the AI and ask for a list of infusions:
-  // [{ notes, seconds, color, best }], the same shape the app already uses.
-  // Until then, it always returns the example result.
-  return copyOf(EXAMPLE_CAPTURE_RESULT);
+// Rough text → notes per infusion: [{ notes, seconds, color, best }]
+async function makeInfusionNotes() {
+  const text = $('captureText').value.trim();
+  if (!text) { showMsg($('captureMsg'), 'Dictate, add a photo or type something first.', true); return; }
+  const button = $('captureBtn');
+  setBusy(button, true, 'Making notes…');
+  showMsg($('captureMsg'), '');
+  try {
+    // Was: "// AQUI ENTRA A IA" (example result)
+    const data = await callAI({ task: 'notes', text });
+    if (!data.infusions || !data.infusions.length) {
+      showMsg($('captureMsg'), 'The AI found no infusions in that text. Add a bit more detail.', true);
+      return;
+    }
+    captureResult = data.infusions;
+    renderCaptureResult();
+  } catch (error) {
+    showMsg($('captureMsg'), error.message, true);
+  } finally {
+    setBusy(button, false);
+  }
 }
 
 function renderCaptureResult() {
@@ -352,7 +532,7 @@ function renderCaptureResult() {
   box.hidden = !captureResult;
   if (!captureResult) return;
   box.innerHTML = `
-    <b>Example result</b>
+    <b>Notes per infusion</b>
     <ol>${captureResult.map((inf) =>
       `<li>${escapeHtml(inf.notes)}${inf.seconds ? ` <span class="muted">(${escapeHtml(inf.seconds)} s)</span>` : ''}${inf.best ? ' <span class="muted">· Best</span>' : ''}</li>`
     ).join('')}</ol>
@@ -387,6 +567,8 @@ function renderLog() {
   $('captureBox').open = !isEditing;   // open for a new tasting, closed when editing
   captureResult = null;
   renderCaptureResult();
+  showMsg($('captureMsg'), '');
+  showMsg($('aiDraftMsg'), '');
 
   renderInfusions();
   renderStars();
@@ -448,6 +630,13 @@ function renderPhoto() {
 
 function renderMarkdown() {
   $('markdownOut').textContent = makeDraft(current, format);
+
+  // Show whether this is the AI draft, and if the notes changed after it
+  const ai = aiDrafts[current.id + '|' + format];
+  $('aiDraftState').textContent = !ai ? 'Template draft, built from your notes.'
+    : ai.basedOn === fingerprint(current) ? 'AI draft.'
+    : 'AI draft. Your notes changed since, so write again to update it.';
+  $('templateBtn').hidden = !ai;
 }
 
 function renderDeleteArea() {
@@ -533,6 +722,7 @@ function showScreen(name) {
 
 // Shows a message for 2 seconds, then goes back to the default text
 function flash(element, text, defaultText = '') {
+  element.classList.remove('error');
   element.textContent = text;
   clearTimeout(element.timer);
   element.timer = setTimeout(() => { element.textContent = defaultText; }, 2200);
@@ -664,12 +854,7 @@ document.querySelectorAll('[data-format]').forEach((button) => {
 // Quick capture
 $('voiceBtn').onclick = captureVoice;
 $('notesPhotoInput').onchange = (e) => { capturePhoto(e.target.files[0]); e.target.value = ''; };
-$('captureBtn').onclick = () => {
-  const text = $('captureText').value.trim();
-  if (!text) { flash($('captureMsg'), 'Dictate, add a photo or type something first'); return; }
-  captureResult = notesFromCapture(text);
-  renderCaptureResult();
-};
+$('captureBtn').onclick = makeInfusionNotes;
 $('captureResult').onclick = (e) => {
   if (e.target.id === 'captureUse') {
     current.infusions = captureResult;
@@ -681,6 +866,14 @@ $('captureResult').onclick = (e) => {
     flash($('captureMsg'), 'Notes added below');
   }
   if (e.target.id === 'captureDiscard') { captureResult = null; renderCaptureResult(); }
+};
+
+// AI draft, and going back to the template
+$('aiDraftBtn').onclick = writeDraftWithAI;
+$('templateBtn').onclick = () => {
+  delete aiDrafts[current.id + '|' + format];
+  showMsg($('aiDraftMsg'), '');
+  renderMarkdown();
 };
 
 // Copy and download

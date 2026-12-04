@@ -323,3 +323,27 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.55 ui-monospa
   .stars button { width: 36px; height: 36px; }
   .save-bar .btn.primary { flex: 1; }
 }
+
+/* =========================================================
+   CSS 9 · AI: LOADING AND ERRORS
+   ========================================================= */
+
+/* "Write with AI" row under the draft */
+.ai-draft { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.ai-draft .ai-tag { margin-right: 4px; }
+
+/* While waiting for the AI: the button fades and shows a little spinner */
+.btn.busy, label.btn.busy { opacity: .7; cursor: progress; pointer-events: none; }
+.btn.busy::after, label.btn.busy::after {
+  content: ''; display: inline-block; width: 12px; height: 12px; margin-left: 8px; vertical-align: -1px;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .btn.busy::after, label.btn.busy::after { animation: none; } }
+
+/* Error messages: terracotta, so they stand out but don't shout */
+.note.error { color: var(--danger); font-weight: 600; }
+
+/* Dictate button while listening */
+#voiceBtn[aria-pressed="true"] { background: var(--seal); border-color: var(--seal); color: #fff; }

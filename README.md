@@ -6,14 +6,20 @@ A tea tasting notebook that runs in your browser. Log a tasting one infusion at 
 - **To use it:** download the three files into the same folder and double-click `index.html`. It opens in your browser.
 - **Responsive:** works from 320px phones up to desktop.
 - **Your data:** saved in the browser's localStorage, on that device and in that browser only. Clearing site data deletes it, so export often.
-- **AI placeholders:** quick capture (voice or a photo of paper notes turned into notes per infusion) and the post or caption draft show an example result for now. Search `script.js` for `AQUI ENTRA A IA`.
+- **AI (OpenAI, `gpt-5.4-mini`):** a photo of paper notes is read by AI, rough notes become notes per infusion, and "Write with AI" drafts the post or caption. Dictation uses the browser's own speech recognition (Chrome, Edge, Safari). AI only works on Netlify; everything else also works offline.
+- **The API key never touches the code:** the browser calls `netlify/functions/chat.js`, which reads `OPENAI_API_KEY` from Netlify's environment variables.
 - **Export:** copy or download each tasting, or the whole notebook, as Markdown (`.md`).
 
-## Publish it with GitHub Pages
+## Deploy on Netlify (with AI)
 
-1. In this repository, go to **Settings → Pages**.
-2. Under **Build and deployment**, set **Source** to **Deploy from a branch**.
-3. Choose the `main` branch and the `/ (root)` folder, then click **Save**.
-4. After a minute or two, the page is live at `https://mariameireles11.github.io/Steep-notes/`.
+1. In Netlify, choose **Add new project → Import an existing project** and pick this repository. No build command is needed; `netlify.toml` already sets the folder and the functions.
+2. Go to **Project configuration → Environment variables → Add a variable**. Key: `OPENAI_API_KEY`. Value: your key from platform.openai.com. Scope: at least **Functions**.
+3. Redeploy (**Deploys → Trigger deploy**), so the function picks up the key.
 
-Each visitor's notes stay in their own browser. Nothing is sent to GitHub.
+To try it on your computer: install the Netlify CLI, then run `netlify dev` in this folder. It reads the same variable.
+
+## GitHub Pages (without AI)
+
+GitHub Pages only serves static files, so the app works there but the AI buttons show an error. Settings → Pages → Deploy from a branch → `main`, `/ (root)`.
+
+Each person's notes stay in their own browser. Only the text or photo you send to the AI leaves the device.

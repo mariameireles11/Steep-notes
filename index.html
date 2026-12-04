@@ -13,10 +13,11 @@
     Everything is saved in the browser's localStorage, on this device only.
     Clearing the browser data, or using a private window, will erase it.
 
-  Where AI will go (look for "AQUI ENTRA A IA" in script.js):
-    1. Quick capture: voice or a photo of your notes turned into notes per infusion
-    2. The blog post / Instagram caption draft
-  For now both show an example result.
+  AI (needs the Netlify site, not a double-click):
+    1. Quick capture: a photo of your notes is read by AI; dictation uses the browser;
+       then AI turns the rough text into notes per infusion
+    2. "Write with AI" for the blog post / Instagram caption draft
+  The browser calls netlify/functions/chat.js, which keeps the OpenAI key on the server.
 -->
 <html lang="en">
 <head>
@@ -69,19 +70,19 @@
           <details class="capture" id="captureBox" open>
             <summary>
               Quick capture
-              <span class="ai-tag">AI · example result</span>
+              <span class="ai-tag">AI</span>
             </summary>
             <p class="capture-help">Talk, or take a photo of your paper notes, while you drink. Steep Notes turns them into notes per infusion.</p>
             <div class="capture-actions">
-              <button class="btn small" id="voiceBtn">Dictate</button>
-              <label class="btn small" for="notesPhotoInput">Photo of notes</label>
+              <button class="btn small" id="voiceBtn" aria-pressed="false">Dictate</button>
+              <label class="btn small" for="notesPhotoInput" id="notesPhotoLabel">Photo of notes</label>
               <input id="notesPhotoInput" type="file" accept="image/*" capture="environment" class="visually-hidden">
             </div>
             <label for="captureText" class="visually-hidden">Rough notes</label>
             <textarea id="captureText" placeholder="Or type rough notes, e.g. first one floral and thin, second sweeter, pear…"></textarea>
             <div class="capture-actions">
               <button class="btn small primary" id="captureBtn">Make infusion notes</button>
-              <span class="note" id="captureMsg" style="margin:0"></span>
+              <span class="note" id="captureMsg" style="margin:0" role="status" aria-live="polite"></span>
             </div>
 
             <!-- Filled by JavaScript with the (example) result -->
@@ -147,8 +148,13 @@
             </div>
             <pre id="markdownOut"></pre>
           </div>
-          <!-- Where the AI draft will go. For now the text comes from a template. -->
-          <p class="note"><span class="ai-tag">AI · example result</span> This draft is built from a template with your notes. Later, AI will write it in your voice.</p>
+          <!-- AI draft: the template stays live while you type; this asks the AI for a better draft -->
+          <div class="ai-draft">
+            <button class="btn small" id="aiDraftBtn"><span class="ai-tag">AI</span> Write with AI</button>
+            <button class="btn small ghost" id="templateBtn" hidden>Back to template</button>
+            <span class="note" id="aiDraftState" style="margin:0"></span>
+          </div>
+          <p class="note" id="aiDraftMsg" role="status" aria-live="polite"></p>
           <p class="note" id="photoNote" hidden>The photo stays on this device. The Markdown links to it by file name, so attach it when you publish.</p>
         </div>
       </div>

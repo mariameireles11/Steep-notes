@@ -1,0 +1,10 @@
+# Netlify settings for Steep Notes
+# - The site is the three files at the root (no build step).
+# - Functions live in netlify/functions and run on Node.
+
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
