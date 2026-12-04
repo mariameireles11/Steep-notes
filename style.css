@@ -1,0 +1,325 @@
+/* =========================================================
+   CSS 1 · DESIGN TOKENS
+   All colours and fonts are defined once here, as variables.
+   Change a value here and it changes everywhere.
+   ========================================================= */
+:root {
+  /* Base colours (from "A tartaruga e a garça") */
+  --bg: #ffffff;        /* page background */
+  --ink: #2a2620;       /* main text */
+  --soft: #6b5f4d;      /* secondary text */
+  --line: #e6e1d8;      /* borders */
+  --panel: #f8f6f1;     /* light boxes */
+  --paper: #fbf6ec;     /* text on coloured backgrounds */
+  --seal: #c77f62;      /* terracotta, used for "Best" and stars */
+  --gold: #e6c88a;      /* gold brush highlight */
+  --danger: #a4462e;    /* delete */
+
+  /* Season colour. JavaScript changes --season when the season changes. */
+  --season: #2e4b71;
+
+  /* Fonts */
+  --font-text: 'Quicksand', system-ui, sans-serif;
+  --font-kanji: 'Shippori Mincho', serif;
+}
+
+/* =========================================================
+   CSS 2 · BASICS
+   ========================================================= */
+* { box-sizing: border-box; min-width: 0; }
+
+html, body { margin: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.5 var(--font-text);
+  overflow-x: hidden;
+}
+
+/* Some screens (from the JS) are hidden with the "hidden" attribute */
+[hidden] { display: none !important; }
+
+/* Centred column with side margins that never go below 16px */
+.wrap {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding-left: max(4vw, 16px);
+  padding-right: max(4vw, 16px);
+}
+
+h1, h2, h3 { font-weight: 500; letter-spacing: -0.01em; line-height: 1.1; }
+h2 { font-size: 32px; margin: 0 0 6px; }
+.sub { color: var(--soft); margin: 0 0 18px; }
+.muted { color: var(--soft); font-weight: 400; }
+
+/* =========================================================
+   CSS 3 · HEADER (the coloured band at the top)
+   ========================================================= */
+header {
+  position: sticky;            /* stays at the top while you scroll */
+  top: 0;
+  z-index: 5;
+  background: var(--season);   /* the season colour */
+  color: var(--paper);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 16px;
+}
+
+.brand { display: flex; align-items: center; gap: 12px; }
+
+/* The 亀鷺 seal (turtle and heron) */
+.seal {
+  width: 38px; height: 38px;
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--season);
+  font: 14px/1.05 var(--font-kanji);
+  text-align: center;
+  padding-top: 3px;
+}
+
+h1 { font-size: 24px; margin: 0; white-space: nowrap; }
+
+/* Big kanji of the current season (冬, 春, 夏, 秋) */
+.season-kanji { font: 28px/1 var(--font-kanji); margin-left: auto; opacity: .85; }
+
+/* Log / Notebook tabs */
+nav {
+  display: flex; gap: 4px; padding: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .16);
+}
+nav button {
+  border: 0; background: none; cursor: pointer;
+  font: 600 15px var(--font-text);
+  color: var(--paper);
+  padding: 8px 14px; min-height: 40px;
+  border-radius: 999px;
+}
+nav button[aria-pressed="true"] { background: var(--paper); color: var(--season); }
+
+/* On small phones the season kanji is hidden to make room */
+@media (max-width: 430px) {
+  .season-kanji { display: none; }
+  h1 { font-size: 22px; }
+  nav button { padding: 8px 11px; }
+}
+
+main { padding-block: 20px 120px; }
+
+/* =========================================================
+   CSS 4 · FORM FIELDS AND BUTTONS
+   ========================================================= */
+label { display: block; font-weight: 600; font-size: 14px; margin: 0 0 6px; }
+
+input[type=text], input[type=date], textarea, select {
+  width: 100%;
+  font: 16px var(--font-text);   /* 16px avoids the zoom on iPhone */
+  color: var(--ink);
+  background: var(--bg);
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+textarea { resize: vertical; min-height: 64px; }
+input:focus, textarea:focus, select:focus, button:focus-visible {
+  outline: 2px solid var(--season); outline-offset: 1px;
+}
+
+.field { margin-bottom: 14px; }
+.two-cols { display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; margin-bottom: 14px; }
+.three-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+.three-cols label { font-weight: 500; color: var(--soft); }
+
+/* Collapsible "Brewing" box */
+details { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; }
+summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+
+/* Buttons */
+.btn {
+  font: 600 15px var(--font-text);
+  border-radius: 10px;
+  padding: 10px 16px; min-height: 44px;   /* 44px = comfortable finger target */
+  cursor: pointer;
+  border: 1.5px solid var(--line);
+  background: var(--bg); color: var(--ink);
+}
+.btn.primary { background: var(--season); border-color: var(--season); color: var(--paper); }
+.btn.ghost { border-color: transparent; background: none; color: var(--soft); min-height: 36px; padding: 6px 10px; }
+.btn.danger { color: var(--danger); border-color: var(--danger); }
+.btn.small { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+.btn[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+/* =========================================================
+   CSS 5 · LOG SCREEN
+   ========================================================= */
+
+/* Two columns on a laptop (form | Markdown), one column on a phone */
+.log-grid { display: grid; gap: 24px; }
+@media (min-width: 900px) {
+  .log-grid { grid-template-columns: 1.1fr 1fr; }
+  .preview-col { position: sticky; top: 96px; align-self: start; }
+}
+
+/* "TASTING NO. 03" label with a gold highlight */
+.tasting-no { font: 600 14px var(--font-kanji); letter-spacing: .06em; margin: 0 0 8px; }
+.tasting-no span { background: linear-gradient(transparent 60%, var(--gold) 60%); }
+
+/* Row of little cups, one per infusion */
+.cups { display: flex; gap: 10px; align-items: flex-end; padding: 14px 4px 6px; overflow-x: auto; }
+.cup { text-align: center; font-size: 13px; color: var(--soft); flex: 0 0 auto; }
+.cup svg { display: block; width: 56px; height: 52px; }
+
+/* One box per infusion */
+.infusion { border: 1px solid var(--line); border-radius: 18px; padding: 12px; margin-bottom: 10px; background: var(--panel); }
+.infusion-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.infusion-tools { display: flex; gap: 6px; align-items: center; }
+.seconds { width: 76px !important; padding: 6px 8px !important; font-size: 15px !important; }
+
+.best {
+  border: 1.5px solid var(--line); background: var(--bg); color: var(--soft);
+  border-radius: 999px; padding: 4px 10px; min-height: 32px;
+  font: 600 13px var(--font-text); cursor: pointer;
+}
+.best[aria-pressed="true"] { background: var(--seal); border-color: var(--seal); color: #fff; }
+
+/* Liquor colour swatches */
+.swatches { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.swatches button { width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; }
+.swatches button[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 2px var(--bg); }
+
+.add-infusion { width: 100%; border-style: dashed; color: var(--season); margin-bottom: 16px; }
+
+/* Star rating */
+.stars { display: flex; gap: 4px; }
+.stars button { width: 40px; height: 40px; border: 0; background: none; padding: 4px; cursor: pointer; color: var(--line); }
+.stars button.on { color: var(--seal); }
+
+/* Photo */
+.photo { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.photo img { width: 84px; height: 84px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
+.photo input { display: none; }
+
+/* Markdown preview box */
+.preview { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.preview-tabs { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.preview-tabs .spacer { flex: 1; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.55 ui-monospace, Menlo, monospace; margin: 0; max-height: 60vh; overflow: auto; }
+.note { font-size: 13px; color: var(--soft); margin-top: 10px; }
+
+/* Save bar fixed at the bottom of the screen */
+.save-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+  background: var(--bg); border-top: 1px solid var(--line);
+  padding-block: 12px calc(12px + env(safe-area-inset-bottom, 0px));
+}
+.save-bar .wrap { display: flex; gap: 10px; align-items: center; justify-content: flex-end; }
+.save-msg { margin-right: auto; color: var(--soft); font-size: 14px; }
+.confirm { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--danger); font-size: 14px; }
+
+/* =========================================================
+   CSS 6 · NOTEBOOK SCREEN
+   ========================================================= */
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+.hemisphere { display: flex; align-items: center; gap: 8px; margin: 0 0 0 auto; font-weight: 500; color: var(--soft); }
+.hemisphere select { width: auto; font-size: 15px; padding: 8px 10px; }
+
+/* One group per season, e.g. "Winter 2026–27" */
+.season-group { margin-top: 22px; }
+.season-title {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  font-size: 20px; font-weight: 600;
+  margin: 0 0 12px; padding-bottom: 8px;
+  border-bottom: 2px solid var(--c);   /* --c = that group's season colour */
+}
+.season-title small { font-size: 14px; font-weight: 500; color: var(--soft); margin-left: auto; }
+.season-badge {
+  width: 38px; height: 38px; border-radius: 6px;
+  background: var(--c); color: var(--paper);
+  font: 20px/38px var(--font-kanji); text-align: center;
+}
+
+/* Cards grid: as many columns as fit, at least 300px each */
+.cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.card {
+  display: flex; gap: 12px; text-align: left; cursor: pointer;
+  font: inherit; color: inherit; background: var(--bg);
+  border: 1px solid var(--line); border-left: 5px solid var(--c);
+  border-radius: 14px; padding: 14px;
+}
+.card:hover { border-color: var(--c); }
+.card img { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; flex: 0 0 auto; }
+.card h3 { margin: 0; font-size: 18px; font-weight: 700; }
+.card p { margin: 2px 0 0; color: var(--soft); font-size: 14px; }
+.card-cups { display: flex; gap: 4px; margin-top: 8px; }
+.card-cups i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--line); display: block; }
+.sample-tag { font-size: 13px; font-weight: 600; color: var(--seal); }
+.empty { border: 1.5px dashed var(--line); border-radius: 14px; padding: 28px; text-align: center; color: var(--soft); }
+
+/* =========================================================
+   CSS 7 · QUICK CAPTURE AND AI PLACEHOLDERS
+   ========================================================= */
+
+/* Hides an element on screen but keeps it for screen readers */
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* The capture box sits on a soft panel so it reads as "a faster way in" */
+.capture { background: var(--panel); border-color: var(--line); padding: 12px 14px; }
+.capture summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; }
+.capture-help { color: var(--soft); font-size: 14px; margin: 8px 0 10px; }
+.capture-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+.capture-actions label.btn { margin: 0; font-weight: 600; display: inline-flex; align-items: center; }
+.capture textarea { background: var(--bg); }
+
+/* Small gold label that marks the places where AI will go */
+.ai-tag {
+  display: inline-block;
+  font: 600 11px/1.6 var(--font-text); letter-spacing: .04em; text-transform: uppercase;
+  color: var(--ink); background: var(--gold);
+  border-radius: 999px; padding: 1px 8px;
+  white-space: nowrap;
+}
+
+/* The (example) result: one row per infusion */
+.capture-result { border-top: 1px dashed var(--line); margin-top: 10px; padding-top: 10px; }
+.capture-result ol { margin: 6px 0 10px; padding-left: 22px; }
+.capture-result li { margin-bottom: 4px; }
+.capture-result .why { color: var(--soft); font-size: 13px; margin: 0; }
+
+/* =========================================================
+   CSS 8 · SMALL SCREENS (from 320px up)
+   The layout above is mobile-first. These rules fix the
+   tightest spots on narrow phones.
+   ========================================================= */
+
+/* Phones up to 480px */
+@media (max-width: 480px) {
+  h2 { font-size: 28px; }
+  .two-cols { grid-template-columns: 1fr; }         /* Tea and Date stack */
+  .hemisphere { margin-left: 0; width: 100%; }      /* hemisphere picker on its own line */
+  .hemisphere select { flex: 1; }
+  .save-bar .wrap { flex-wrap: wrap; }
+  .save-msg { font-size: 13px; }
+  .confirm { width: 100%; justify-content: flex-end; }
+}
+
+/* Very narrow phones (320–380px): tabs move under the title */
+@media (max-width: 380px) {
+  .bar { flex-wrap: wrap; row-gap: 10px; padding-block: 12px; }
+  .brand { flex: 1; }
+  nav { width: 100%; }
+  nav button { flex: 1; }
+  .infusion-head { flex-wrap: wrap; }
+  .three-cols { gap: 6px; }
+  .stars button { width: 36px; height: 36px; }
+  .save-bar .btn.primary { flex: 1; }
+}
