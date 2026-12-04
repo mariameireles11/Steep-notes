@@ -13,10 +13,10 @@ A tea tasting notebook that runs in your browser. Log a tasting one infusion at 
 ## Deploy on Netlify (with AI)
 
 1. In Netlify, choose **Add new project → Import an existing project** and pick this repository. No build command is needed; `netlify.toml` already sets the folder and the functions.
-2. Go to **Project configuration → Environment variables → Add a variable**. Key: `OPENAI_API_KEY`. Value: your key from platform.openai.com. Scope: at least **Functions**.
-3. Redeploy (**Deploys → Trigger deploy**), so the function picks up the key.
+2. Go to **Project configuration → Environment variables → Add a variable**. Key: `OPENAI_API_KEY`. Value: your key from platform.openai.com. Keep **All scopes** (on paid plans, any choice that includes **Functions** works).
+3. Redeploy (**Deploys → Trigger deploy**). Netlify only applies new or changed variables on the next deploy.
 
-To try it on your computer: install the Netlify CLI, then run `netlify dev` in this folder. It reads the same variable.
+To try it on your computer: install the Netlify CLI and run `netlify dev` in this folder, with the key in a local `.env` file (`OPENAI_API_KEY=...`). `.env` is in `.gitignore`, so it never reaches GitHub.
 
 ## GitHub Pages (without AI)
 
