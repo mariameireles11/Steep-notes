@@ -17,7 +17,7 @@ Every Monday 09:00 → answers since the last digest → 5 or more? → OpenAI t
 
 1. A Google Sheet called **Steep Notes feedback** with a tab called **raw** and this header row:
    `received_at | received_ts | rating | message | email | screen`
-2. In Make, connections to Google Sheets, Gmail and OpenAI (a new OpenAI key, separate from the app's, makes cost and revocation clearer).
+2. In Make, connections to Google Sheets, OpenAI and email. A new OpenAI key, separate from the app's, makes cost and revocation clearer. For email, use the **Email** app with an SMTP connection and a Google *app password*: Make's Gmail app needs your own Google Cloud OAuth client for personal @gmail.com accounts.
 3. In Make, **Organization → Profile**: timezone Europe/Lisbon.
 
 ## Scenario A · Feedback intake (instant)
@@ -41,11 +41,11 @@ Create a **Data store** called `feedback_state` (key: text, field `ts`: number) 
 |---|---|---|
 | 1 | **Data store › Get a record** | `feedback_state`, key `last_digest_ts`. |
 | 2 | **Google Sheets › Search rows** | Sheet *raw*. Filter: `received_ts` *greater than* `{{1.ts}}`. Max 500. |
-| 3 | **Tools › Text aggregator** | Source: step 2. Row separator: new line. Text: `[{{2.rating}}★ · {{2.screen}}] {{2.message}}`. **Don't map the email.** |
-| 4 | **Router**, route *Send* | Filter: answers ≥ 5, **or** answers ≥ 1 and `{{formatDate(now; "X")}} − {{1.ts}}` ≥ `1814400` (21 days). So nothing reaches the 30-day delete unread. Answers = the bundle count from step 2. |
+| 3 | **Tools › Text aggregator** | Source: step 2. Row separator: New row. Text: `[{{2.rating}}★ · {{2.screen}}] {{replace(2.message; newline; " ")}}` (one line per answer, so lines = answers). **Don't map the email.** |
+| 4 | **Router**, route *Send* | Answers = `length(split(3.text; newline))`. Filter: answers ≥ 5, **or** step 3's text exists and `formatDate(now; "X") − 1.ts` ≥ `1814400` (21 days). So nothing reaches the 30-day delete unread. |
 | 5 | **OpenAI › Generate a response** | Model `gpt-5.4-mini`. Instructions: the prompt below. Input: the text from step 3. Response format: JSON. |
 | 6 | **JSON › Parse JSON** | JSON string: the output of step 5. |
-| 7 | **Gmail › Send an email** | To: you. Subject: `Steep Notes feedback · {{count}} answers`. Content: summary, themes with quote and action, bugs, ideas, link to the Sheet. |
+| 7 | **Email › Send an email** (SMTP) | To: you. Subject: `Steep Notes feedback · {{count}} answers`. Content: summary, themes with quote and action, bugs, ideas, link to the Sheet. |
 | 8 | **Data store › Add/replace a record** | Key `last_digest_ts`, `ts` = `formatDate(now; "X")`. |
 | 9 | **Router**, route *Clean up* (always) → **Google Sheets › Search rows** | Filter: `received_ts` *less than* `formatDate(addDays(now; -30); "X")`. |
 | 10 | **Google Sheets › Delete a row** | Row number from step 9. |
@@ -86,5 +86,6 @@ Rules:
 
 ## Not yet checked in Make
 
-- That *Search rows* filters `received_ts` as a number, and how the router reads the bundle count from step 2.
+- That *Search rows* filters `received_ts` as a number.
+- What the aggregator returns when step 2 finds no rows (the 21-day rule assumes the text is empty then).
 - Whether the OpenAI module costs 1 credit or token-based credits on the free plan.
