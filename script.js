@@ -1200,7 +1200,7 @@ measureBars();
    JS 14 · FEEDBACK
    The round button in the bottom-left corner opens a short form.
    It sends to netlify/functions/feedback.js, which forwards to a
-   Make webhook (Google Sheet → weekly OpenAI summary by email).
+   Make webhook (Google Sheet → weekly OpenAI summary in the Sheet).
    Nothing from the notebook is sent: only what is typed here and
    which screen it was sent from.
    =========================================================== */

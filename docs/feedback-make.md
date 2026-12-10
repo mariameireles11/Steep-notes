@@ -5,7 +5,7 @@ The rest runs in [Make](https://www.make.com), on the free plan (1,000 credits a
 
 ```
 Form in the app → netlify/functions/feedback.js → Make webhook → Google Sheet (30 days)
-Every Monday 09:00 → answers since the last digest → 5 or more? → OpenAI themes → email to you
+Every Monday 09:00 → answers since the last digest → 5 or more? → OpenAI themes → row in the "digest" tab
                                                   → delete rows older than 30 days
 ```
 
@@ -19,7 +19,7 @@ Every Monday 09:00 → answers since the last digest → 5 or more? → OpenAI t
 
 1. A Google Sheet called **Steep Notes feedback** with a tab called **raw** and this header row:
    `received_at | received_ts | rating | message | email | screen`
-2. In Make, connections to Google Sheets, OpenAI and email. A new OpenAI key, separate from the app's, makes cost and revocation clearer. For email, use the **Email** app with an SMTP connection and a Google *app password*: Make's Gmail app needs your own Google Cloud OAuth client for personal @gmail.com accounts.
+2. In Make, connections to Google Sheets and OpenAI (a new OpenAI key, separate from the app's, with a monthly limit). The digest goes to a **digest** tab of the same Sheet, not by email: Make blocks SMTP for Google accounts, and its Gmail app needs your own Google Cloud OAuth client for personal @gmail.com accounts. Add a Monday reminder to read it.
 3. In Make, **Organization → Profile**: timezone Europe/Lisbon.
 
 ## Scenario A · Feedback intake (instant)
@@ -47,12 +47,12 @@ Create a **Data store** called `feedback_state` (key: text, field `ts`: number) 
 | 4 | **Router**, route *Send* | Answers = `length(split(3.text; newline))`. Filter: answers ≥ 5, **or** step 3's text exists and `formatDate(now; X) − 1.ts` ≥ `1814400` (21 days). So nothing reaches the 30-day delete unread. |
 | 5 | **OpenAI › Generate a response** | Model `gpt-5.4-mini`. Instructions: the prompt below. Input: the text from step 3. Response format: JSON. |
 | 6 | **JSON › Parse JSON** | JSON string: the output of step 5. |
-| 7 | **Email › Send an email** (SMTP) | To: you. Subject: `Steep Notes feedback · {{count}} answers`. Content: summary, themes with quote and action, bugs, ideas, link to the Sheet. |
+| 7 | **Google Sheets › Add a row** | Sheet *digest* (headers: `sent_at | answers | summary | positive | neutral | negative | themes | bugs | ideas`). `sent_at` = `{{formatDate(now; YYYY-MM-DD)}}`, `answers` = `length(split(3.text; newline))`, the rest from step 6; `themes` = `join(map(themes; name); , )`, `bugs` and `ideas` = `join(...; , )`. |
 | 8 | **Data store › Add/replace a record** | Key `last_digest_ts`, `ts` = `formatDate(now; X)`. |
 | 9 | **Router**, route *Clean up* (always) → **Google Sheets › Search rows** | Filter: `received_ts` *less than* `formatDate(addDays(now; -30); X)`. |
 | 10 | **Google Sheets › Delete a row** | Row number from step 9. |
 
-Schedule: **Days of the week**, Monday, 09:00. Also turn on email notifications for scenario errors: a week without an email should mean "fewer than 5 answers", not "it broke".
+Schedule: **Days of the week**, Monday, 09:00. Also turn on email notifications for scenario errors: a week without a new digest row should mean "fewer than 5 answers", not "it broke".
 
 **Credits:** 4 a week, 8 when it sends, plus 1 per deleted row. With 40 answers a month, about 155 of the 1,000 credits.
 
