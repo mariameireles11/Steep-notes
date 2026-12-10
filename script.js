@@ -17,6 +17,7 @@
      JS 11 switching screens, messages, Undo
      JS 12 events (clicks and typing)
      JS 13 start
+     JS 14 feedback (small button bottom left → Make)
    The AI calls go through netlify/functions/chat.js, which holds
    the OpenAI key on the server. Search for "Was: \"// AQUI ENTRA A IA\""
    to find the three places that used to show example results.
@@ -1193,3 +1194,121 @@ if (lastId && drafts[lastId]) {
   openTasting(blankTasting(), false);
 }
 measureBars();
+
+
+/* ===========================================================
+   JS 14 · FEEDBACK
+   The round button in the bottom-left corner opens a short form.
+   It sends to netlify/functions/feedback.js, which forwards to a
+   Make webhook (Google Sheet → weekly OpenAI summary by email).
+   Nothing from the notebook is sent: only what is typed here and
+   which screen it was sent from.
+   =========================================================== */
+
+const FEEDBACK_URL = '/.netlify/functions/feedback';
+let feedbackRating = 0;
+
+function drawFeedbackStars() {
+  $('fbStars').innerHTML = [1, 2, 3, 4, 5].map((n) => `
+    <button type="button" data-fb-rate="${n}" class="${n <= feedbackRating ? 'on' : ''}"
+            aria-label="${n} star${n > 1 ? 's' : ''}" aria-pressed="${n === feedbackRating}">
+      <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.7 7-6.3-3.8-6.3 3.8 1.7-7L2 9.2l7.1-.6z"/></svg>
+    </button>`).join('');
+}
+
+function showFeedbackFieldError(input, errorId, show) {
+  $(errorId).hidden = !show;
+  if (show) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
+}
+
+function resetFeedback() {
+  feedbackRating = 0;
+  $('fbForm').reset();
+  $('fbCount').textContent = '0/1000';
+  $('fbError').hidden = true;
+  showFeedbackFieldError($('fbMessage'), 'fbMessageErr', false);
+  showFeedbackFieldError($('fbEmail'), 'fbEmailErr', false);
+  $('fbSend').textContent = 'Send feedback';
+  drawFeedbackStars();
+}
+
+function openFeedback() {
+  // A half-written answer stays if the form was closed by mistake
+  $('fbForm').hidden = false;
+  $('fbDone').hidden = true;
+  $('fbDialog').showModal();
+  $('fbMessage').focus();
+}
+
+async function sendFeedback(event) {
+  event.preventDefault();
+  const message = $('fbMessage').value.trim();
+  const emailInput = $('fbEmail');
+  const badMessage = message.length < 3;
+  const badEmail = emailInput.value.trim() !== '' && !emailInput.checkValidity();
+  showFeedbackFieldError($('fbMessage'), 'fbMessageErr', badMessage);
+  showFeedbackFieldError(emailInput, 'fbEmailErr', badEmail);
+  if (badMessage) { $('fbMessage').focus(); return; }
+  if (badEmail) { emailInput.focus(); return; }
+
+  const button = $('fbSend');
+  $('fbError').hidden = true;
+  setBusy(button, true, 'Sending…');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(FEEDBACK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        rating: feedbackRating || '',
+        message,
+        email: emailInput.value.trim(),
+        screen: $('viewLog').hidden ? 'notebook' : 'log',
+        website: $('fbWebsite').value
+      }),
+      signal: controller.signal
+    });
+    if (!response.ok) throw new Error('status ' + response.status);
+    setBusy(button, false);
+    resetFeedback();
+    $('fbForm').hidden = true;
+    $('fbDone').hidden = false;
+    $('fbDoneTitle').focus();
+  } catch (e) {
+    // Keep everything they wrote, say what happened, offer to try again
+    setBusy(button, false);
+    button.textContent = 'Try again';
+    $('fbError').textContent = location.protocol === 'file:'
+      ? "Feedback only works on the Netlify site. Your text is still here."
+      : "Couldn't send. Your text is still here. Check your connection and try again.";
+    $('fbError').hidden = false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+drawFeedbackStars();
+$('fbOpen').onclick = openFeedback;
+$('fbCancel').onclick = () => $('fbDialog').close();
+$('fbClose').onclick = () => $('fbDialog').close();
+$('fbForm').onsubmit = sendFeedback;
+$('fbMessage').oninput = (e) => {
+  $('fbCount').textContent = e.target.value.length + '/1000';
+  if (e.target.value.trim().length >= 3) showFeedbackFieldError(e.target, 'fbMessageErr', false);
+};
+$('fbEmail').oninput = (e) => { if (e.target.value.trim() === '' || e.target.checkValidity()) showFeedbackFieldError(e.target, 'fbEmailErr', false); };
+$('fbStars').onclick = (e) => {
+  const star = e.target.closest('[data-fb-rate]');
+  if (!star) return;
+  const n = Number(star.dataset.fbRate);
+  feedbackRating = feedbackRating === n ? 0 : n;   // tap the same star again to clear
+  drawFeedbackStars();
+  $('fbStars').querySelector(`[data-fb-rate="${n}"]`).focus();
+};
+// A click on the dark area around the form closes it
+$('fbDialog').addEventListener('click', (e) => {
+  const box = $('fbDialog').getBoundingClientRect();
+  const outside = e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom;
+  if (e.target === $('fbDialog') && outside) $('fbDialog').close();
+});

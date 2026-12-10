@@ -431,3 +431,56 @@ pre {
   .view-switch { max-width: none; }
   .draft-tools .spacer { display: none; }
 }
+
+
+/* =========================================================
+   CSS 11 · FEEDBACK
+   A small round button in the bottom-left corner, and a form
+   that opens as a sheet from the bottom on phones and as a
+   centred box from 600px up.
+   ========================================================= */
+.fb-fab {
+  position: fixed; left: 16px; z-index: 5;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  width: 44px; height: 44px; border-radius: 50%;
+  display: grid; place-items: center; cursor: pointer;
+  background: var(--bg); color: var(--action);
+  border: 1.5px solid var(--line);
+  box-shadow: 0 4px 14px -6px rgba(42, 38, 32, .35);
+}
+.fb-fab:hover { background: var(--panel); border-color: var(--field-line); }
+/* On the Log screen it sits just above the bottom bar */
+.save-bar:not([hidden]) ~ .fb-fab { bottom: calc(var(--bar-h) + 12px); }
+/* While the Undo message shows, it steps aside so they never overlap */
+.toast:not([hidden]) ~ .fb-fab { display: none; }
+
+.fb {
+  border: 0; padding: 20px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+  width: 100%; max-width: 100%; max-height: 92dvh; overflow: auto;
+  margin: auto 0 0; border-radius: 20px 20px 0 0;
+  background: var(--bg); color: var(--ink);
+}
+.fb::backdrop { background: rgba(42, 38, 32, .45); }
+@media (min-width: 600px) {
+  .fb { width: min(460px, calc(100% - 32px)); margin: auto; border-radius: 18px; padding: 24px; }
+}
+.fb-title { font-size: 24px; margin: 0 0 4px; }
+.fb .sub { margin-bottom: 14px; }
+.fb input[type=email] {
+  width: 100%; font: 16px var(--font-text); color: var(--ink); background: var(--bg);
+  border: 1.5px solid var(--field-line); border-radius: 10px; padding: 10px 12px;
+}
+.fb textarea { min-height: 96px; }
+.fb [aria-invalid="true"] { border-color: var(--danger); }
+.fb-count { float: right; font-weight: 400; color: var(--soft); font-size: 13px; }
+.fb-field-err { color: var(--danger); font-size: 13px; font-weight: 600; margin: 4px 0 0; }
+.fb-error { border: 1.5px solid var(--danger); color: var(--danger); border-radius: 12px; padding: 10px 12px; font-size: 14px; font-weight: 600; margin: 0 0 14px; }
+.fb-privacy { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 13px; color: var(--soft); margin: 0 0 14px; }
+.fb-privacy b { color: var(--ink); }
+.fb-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.fb-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.fb-done { text-align: center; padding: 12px 0 4px; }
+.fb-done .sub { max-width: 32ch; margin: 6px auto 18px; }
+.fb-mark { font: 44px/1 var(--font-kanji); color: var(--seal); margin-bottom: 8px; }
+.fb-done .fb-title:focus { outline: none; }
+@media print { .fb-fab { display: none; } }
