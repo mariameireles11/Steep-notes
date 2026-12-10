@@ -1269,7 +1269,10 @@ async function sendFeedback(event) {
       }),
       signal: controller.signal
     });
-    if (!response.ok) throw new Error('status ' + response.status);
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error || 'status ' + response.status);
+    }
     setBusy(button, false);
     resetFeedback();
     $('fbForm').hidden = true;
@@ -1279,9 +1282,12 @@ async function sendFeedback(event) {
     // Keep everything they wrote, say what happened, offer to try again
     setBusy(button, false);
     button.textContent = 'Try again';
+    // no_webhook = MAKE_FEEDBACK_WEBHOOK is missing in Netlify (see docs/feedback-make.md)
     $('fbError').textContent = location.protocol === 'file:'
       ? "Feedback only works on the Netlify site. Your text is still here."
-      : "Couldn't send. Your text is still here. Check your connection and try again.";
+      : e.message === 'no_webhook'
+        ? "Feedback isn't set up on this site yet. Your text is still here."
+        : "Couldn't send. Your text is still here. Check your connection and try again.";
     $('fbError').hidden = false;
   } finally {
     clearTimeout(timer);
