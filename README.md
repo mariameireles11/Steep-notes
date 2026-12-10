@@ -8,6 +8,7 @@ A tea tasting notebook that runs in your browser. Log a tasting one infusion at 
 - **Your data:** saved in the browser's localStorage, on that device and in that browser only. Clearing site data deletes it, so export often.
 - **AI (OpenAI, `gpt-5.4-mini`):** a photo of paper notes is read by AI, rough notes become notes per infusion, and "Write with AI" drafts the post or caption. Dictation uses the browser's own speech recognition (Chrome, Edge, Safari). AI only works on Netlify; everything else also works offline.
 - **The API key never touches the code:** the browser calls `netlify/functions/chat.js`, which reads `OPENAI_API_KEY` from Netlify's environment variables.
+- **Feedback:** a small round button in the bottom-left corner opens a short form. It goes to `netlify/functions/feedback.js`, which forwards it to Make (Google Sheet, then a weekly OpenAI summary by email). Set up in [docs/feedback-make.md](docs/feedback-make.md); needs `MAKE_FEEDBACK_WEBHOOK` in Netlify.
 - **Export:** copy or download each tasting, or the whole notebook, as Markdown (`.md`).
 
 ## Deploy on Netlify (with AI)

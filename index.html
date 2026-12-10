@@ -203,6 +203,61 @@
     <button id="toastUndo">Undo</button>
   </div>
 
+<!-- =========================================================
+       HTML 5 · FEEDBACK
+       Small round button, bottom left, on every screen.
+       It opens a form that sends to netlify/functions/feedback.js,
+       which forwards to Make (Google Sheet + weekly summary).
+       ========================================================= -->
+  <button class="fb-fab" id="fbOpen" type="button" aria-label="Leave feedback" title="Leave feedback" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5z"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M8.5 8.5h7M8.5 12h4.5"/></svg>
+  </button>
+
+  <dialog class="fb" id="fbDialog" aria-labelledby="fbTitle">
+    <form id="fbForm" novalidate>
+      <h2 class="fb-title" id="fbTitle">Leave feedback</h2>
+      <p class="sub">What works, what doesn't, what you'd add.</p>
+      <p class="fb-error" id="fbError" role="alert" hidden></p>
+
+      <div class="field">
+        <label id="fbRateLabel">How is Steep Notes working for you? <span class="muted">(optional)</span></label>
+        <div class="stars" id="fbStars" role="group" aria-labelledby="fbRateLabel"></div>
+      </div>
+
+      <div class="field">
+        <label for="fbMessage">Your feedback <span class="fb-count" id="fbCount">0/1000</span></label>
+        <textarea id="fbMessage" maxlength="1000" rows="4" autofocus
+                  placeholder="e.g. Dictation stops after the second steep" aria-describedby="fbMessageErr"></textarea>
+        <p class="fb-field-err" id="fbMessageErr" hidden>Write a few words so I know what to look at.</p>
+      </div>
+
+      <div class="field">
+        <label for="fbEmail">Email <span class="muted">(optional, only if you'd like a reply)</span></label>
+        <input id="fbEmail" type="email" autocomplete="email" placeholder="you@example.com" aria-describedby="fbEmailErr">
+        <p class="fb-field-err" id="fbEmailErr" hidden>Check the email, or leave it empty.</p>
+      </div>
+
+      <!-- Hidden from people; bots fill it in, and the server then ignores the message -->
+      <input class="fb-hp" id="fbWebsite" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+      <p class="fb-privacy"><b>How this is used.</b> Your feedback is saved in a private Google Sheet and deleted after 30 days.
+        Once a week, the text and rating (never your email) are sent to OpenAI to find common themes.
+        Please don't include personal details.</p>
+
+      <div class="fb-actions">
+        <button class="btn ghost" type="button" id="fbCancel">Cancel</button>
+        <button class="btn primary" type="submit" id="fbSend">Send feedback</button>
+      </div>
+    </form>
+
+    <div class="fb-done" id="fbDone" hidden>
+      <div class="fb-mark" aria-hidden="true">謝</div>
+      <h2 class="fb-title" tabindex="-1" id="fbDoneTitle">Thank you</h2>
+      <p class="sub">Every answer is read. Themes are reviewed every week.</p>
+      <button class="btn primary" type="button" id="fbClose">Back to my notes</button>
+    </div>
+  </dialog>
+
 <!-- All the behaviour lives in script.js. Loaded last, so the HTML above already exists. -->
   <script src="script.js"></script>
 </body>
