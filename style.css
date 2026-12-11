@@ -173,6 +173,7 @@ summary { cursor: pointer; font-weight: 600; font-size: 14px; }
   cursor: pointer;
   border: 1.5px solid var(--line);
   background: var(--bg); color: var(--ink);
+  white-space: nowrap;
 }
 .btn:hover { background: var(--panel); border-color: var(--field-line); }
 .btn.primary { background: var(--action); border-color: var(--action); color: var(--paper); }
@@ -191,20 +192,48 @@ summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 #viewLog { max-width: 760px; margin-inline: auto; }
 .wrap.narrow { max-width: calc(760px + 2 * max(4vw, 16px)); }   /* same width as the column, plus its side margins */
 
-/* Notes / Draft switch */
-.view-switch {
-  display: flex; border: 1.5px solid var(--action); border-radius: 999px; overflow: hidden;
-  margin: 4px 0 18px; max-width: 360px;
+/* Segmented switches (Notes / Share, Post / Caption): the same look as the Log / Notebook tabs */
+.seg {
+  display: flex; gap: 4px; padding: 4px; border-radius: 999px;
+  background: rgba(42, 38, 32, .07);
 }
-.view-switch button {
-  flex: 1; min-height: 44px; border: 0; background: var(--bg); color: var(--action);
-  font: 600 15px var(--font-text); cursor: pointer;
+.seg button {
+  flex: 1; border: 0; background: none; cursor: pointer;
+  font: 600 15px var(--font-text); color: var(--ink);
+  padding: 8px 16px; min-height: 40px; border-radius: 999px;
 }
-.view-switch button:hover { background: var(--panel); }
-.view-switch button[aria-selected="true"] { background: var(--action); color: var(--paper); }
+.seg button:hover { background: rgba(42, 38, 32, .08); }
+.seg button[aria-selected="true"], .seg button[aria-pressed="true"] { background: var(--action); color: var(--paper); }
+.view-switch { margin: 4px 0 18px; max-width: 360px; }
+.format-switch { flex: 0 0 auto; }
+
+/* Title row: "TASTING NO. 04" with Taste again and + New on the right */
+.log-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.log-head .tasting-no { margin: 0; }
+.log-actions { margin-left: auto; display: flex; gap: 6px; }
+
+/* First-visit note */
+.intro {
+  display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+  padding: 8px 8px 8px 14px; margin-bottom: 14px; font-size: 14px;
+}
+.intro p { margin: 0; flex: 1 1 220px; }
+
+/* Text-style button ("How it works") */
+.link {
+  border: 0; background: none; padding: 0; cursor: pointer;
+  font: inherit; font-weight: 600; color: var(--action); text-decoration: underline; text-underline-offset: 2px;
+}
+.toolbar .link { min-height: 44px; padding: 0 6px; font-size: 15px; }
+
+/* Field errors (Tea) */
+.field-err { color: var(--danger); font-size: 13px; font-weight: 600; margin: 4px 0 0; }
+input[aria-invalid="true"] { border-color: var(--danger); }
 
 /* "TASTING NO. 03" label with a gold highlight */
 .tasting-no { font: 600 14px var(--font-kanji); letter-spacing: .06em; margin: 0 0 8px; }
+.log-head .tasting-no { margin: 0; }
 .tasting-no span { background: linear-gradient(transparent 60%, var(--gold) 60%); }
 
 /* Row of little cups, one per infusion */
@@ -214,8 +243,17 @@ summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 
 /* One box per infusion */
 .infusion { border: 1px solid var(--line); border-radius: 18px; padding: 12px; margin-bottom: 10px; background: var(--panel); }
-.infusion-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
-.infusion-tools { display: flex; gap: 6px; align-items: center; position: relative; }
+.infusion-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.infusion-tools { display: flex; gap: 6px; align-items: center; position: relative; margin-left: auto; }
+
+/* Steep timer: a stopwatch icon; while running it shows the time */
+.timer {
+  min-width: 44px; height: 44px; border-radius: 999px; padding: 0 10px; cursor: pointer;
+  border: 1.5px solid var(--line); background: var(--bg); color: var(--action);
+  display: inline-grid; place-items: center; font: 700 15px var(--font-text); font-variant-numeric: tabular-nums;
+}
+.timer:hover { border-color: var(--field-line); }
+.timer.running { background: var(--action); border-color: var(--action); color: var(--paper); min-width: 64px; }
 
 /* Seconds field with a fixed "s" after it */
 .seconds-field { position: relative; display: inline-flex; align-items: center; }
@@ -281,8 +319,10 @@ pre {
   background: var(--bg); border-top: 1px solid var(--line);
   padding-block: 12px calc(12px + env(safe-area-inset-bottom, 0px));
 }
-.save-bar .wrap { display: flex; gap: 10px; align-items: center; justify-content: flex-end; margin: 0 auto; }
-.save-msg { margin-right: auto; color: var(--soft); font-size: 14px; }
+.save-bar .wrap { display: flex; gap: 10px; align-items: center; margin: 0 auto; }
+.bar-items { flex: 1; display: flex; gap: 10px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+.save-msg { margin-right: auto; color: var(--soft); font-size: 14px; flex: 1 1 0; }
+.save-msg.error { color: var(--danger); font-weight: 600; }
 .save-msg.dirty::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); margin-right: 6px; vertical-align: 1px; }
 
 /* Undo message, just above the bottom bar */
@@ -302,6 +342,13 @@ pre {
    CSS 6 · NOTEBOOK SCREEN
    ========================================================= */
 .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+.toolbar label.btn { margin: 0; display: inline-flex; align-items: center; }
+.backup-note { margin: 0 0 14px; }
+#search {
+  flex: 1 1 220px; width: auto; font: 16px var(--font-text); color: var(--ink); background: var(--bg);
+  border: 1.5px solid var(--field-line); border-radius: 10px; padding: 10px 12px;
+}
+.storage-warn { border: 1.5px solid var(--danger); color: var(--danger); border-radius: 12px; padding: 10px 12px; font-size: 14px; font-weight: 600; margin: 0 0 14px; }
 .hemisphere { display: flex; align-items: center; gap: 8px; margin: 0 0 0 auto; font-weight: 500; color: var(--soft); }
 .hemisphere select { width: auto; font-size: 15px; padding: 8px 10px; }
 
@@ -351,7 +398,9 @@ pre {
 /* The capture box sits on a soft panel so it reads as "a faster way in" */
 .capture { background: var(--panel); border-color: var(--line); padding: 12px 14px; }
 .capture summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; }
-.capture-help { color: var(--soft); font-size: 14px; margin: 8px 0 10px; }
+.capture-help { color: var(--soft); font-size: 14px; margin: 8px 0 4px; }
+.capture-privacy { color: var(--soft); font-size: 12.5px; margin: 0 0 10px; }
+.capture-fallback { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 4px 0 8px; }
 .capture-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
 .capture-actions label.btn { margin: 0; font-weight: 600; display: inline-flex; align-items: center; }
 .capture textarea { background: var(--bg); }
@@ -383,7 +432,7 @@ pre {
   .two-cols { grid-template-columns: 1fr; }         /* Tea and Date stack */
   .hemisphere { margin-left: 0; width: 100%; }      /* hemisphere picker on its own line */
   .hemisphere select { flex: 1; }
-  .save-bar .wrap { flex-wrap: wrap; }
+  .bar-items { gap: 8px; }
   .save-msg { font-size: 13px; }
   .confirm { width: 100%; justify-content: flex-end; }
 }
@@ -418,6 +467,15 @@ pre {
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .btn.busy::after, label.btn.busy::after { animation: none; } }
 
+/* While the AI works, its button becomes "Cancel" */
+.btn.cancellable { border-color: var(--danger); color: var(--danger); background: var(--bg); }
+.btn.cancellable::before {
+  content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) { .btn.cancellable::before { animation: none; } }
+
 /* Error messages: terracotta, so they stand out but don't shout */
 .note.error { color: var(--danger); font-weight: 600; }
 
@@ -429,7 +487,7 @@ pre {
    ========================================================= */
 @media (max-width: 480px) {
   .view-switch { max-width: none; }
-  .draft-tools .spacer { display: none; }
+
 }
 
 
@@ -439,20 +497,21 @@ pre {
    that opens as a sheet from the bottom on phones and as a
    centred box from 600px up.
    ========================================================= */
+/* Lives inside the bottom bar (left), so it never covers the page */
 .fb-fab {
-  position: fixed; left: 16px; z-index: 5;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  flex: 0 0 auto; align-self: flex-start;
   width: 44px; height: 44px; border-radius: 50%;
   display: grid; place-items: center; cursor: pointer;
   background: var(--bg); color: var(--action);
   border: 1.5px solid var(--line);
-  box-shadow: 0 4px 14px -6px rgba(42, 38, 32, .35);
 }
 .fb-fab:hover { background: var(--panel); border-color: var(--field-line); }
-/* On the Log screen it sits just above the bottom bar */
-.save-bar:not([hidden]) ~ .fb-fab { bottom: calc(var(--bar-h) + 12px); }
-/* While the Undo message shows, it steps aside so they never overlap */
-.toast:not([hidden]) ~ .fb-fab { display: none; }
+
+/* How it works */
+.help .fb-title:focus { outline: none; }
+.help h3 { font-size: 16px; font-weight: 700; margin: 16px 0 4px; }
+.help p { margin: 0 0 8px; font-size: 15px; color: var(--ink); }
+.help .fb-actions { margin-top: 16px; }
 
 .fb {
   border: 0; padding: 20px 18px calc(18px + env(safe-area-inset-bottom, 0px));

@@ -5,10 +5,11 @@ A tea tasting notebook that runs in your browser. Log a tasting one infusion at 
 - **Three files:** `index.html` (structure), `style.css` (look) and `script.js` (behaviour), in plain HTML, CSS and JavaScript. No frameworks, no build step, no server.
 - **To use it:** download the three files into the same folder and double-click `index.html`. It opens in your browser.
 - **Responsive:** works from 320px phones up to desktop.
-- **Your data:** saved in the browser's localStorage, on that device and in that browser only. Clearing site data deletes it, so export often.
-- **AI (OpenAI, `gpt-5.4-mini`):** a photo of paper notes is read by AI, rough notes become notes per infusion, and "Write with AI" drafts the post or caption. Dictation uses the browser's own speech recognition (Chrome, Edge, Safari). AI only works on Netlify; everything else also works offline.
+- **Your data:** saved in the browser's localStorage, on that device and in that browser only. Clearing site data deletes it, so back up often: **Notebook → Back up** downloads one `.json` file with every tasting and photo, and **Restore** reads it back (on the same or another device). The Notebook warns when storage is nearly full.
+- **Help in the app:** "How it works" (Notebook, and the first-visit note) explains where data lives, what goes to the AI, seasons and sharing.
+- **AI (OpenAI, `gpt-5.4-mini`):** a photo of paper notes is read by AI, rough notes become notes per infusion, and "Write with AI" drafts the post or caption. Dictation uses the browser's own speech recognition (Chrome, Edge, Safari). AI only works on Netlify; everything else also works offline. If the AI can't answer (no credit, no key, offline), the app says "AI isn't available right now", keeps the text, and offers **Split without AI** (a new line or "first", "second"… starts an infusion). The technical reason goes to the browser console.
 - **The API key never touches the code:** the browser calls `netlify/functions/chat.js`, which reads `OPENAI_API_KEY` from Netlify's environment variables.
-- **Feedback:** a small round button in the bottom-left corner opens a short form. It goes to `netlify/functions/feedback.js`, which forwards it to Make (Google Sheet, then a weekly OpenAI summary in a "digest" tab). Set up in [docs/feedback-make.md](docs/feedback-make.md); needs `MAKE_FEEDBACK_WEBHOOK` in Netlify.
+- **Feedback:** a small round button at the left of the bottom bar opens a short form. It goes to `netlify/functions/feedback.js`, which forwards it to Make (Google Sheet, then a weekly OpenAI summary in a "digest" tab). Set up in [docs/feedback-make.md](docs/feedback-make.md); needs `MAKE_FEEDBACK_WEBHOOK` in Netlify.
 - **Export:** copy or download each tasting, or the whole notebook, as Markdown (`.md`).
 
 ## Deploy on Netlify (with AI)

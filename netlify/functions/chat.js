@@ -52,6 +52,7 @@ async function askOpenAI(body) {
     console.error('OpenAI error', response.status, data.error && data.error.message);
     const error = new Error('openai');
     error.status = response.status;
+    error.code = data.error && data.error.code;   // e.g. 'insufficient_quota' (no credit)
     throw error;
   }
 
@@ -167,7 +168,8 @@ exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return reply(405, { error: 'Use POST.' });
 
   if (!process.env.OPENAI_API_KEY) {
-    return reply(500, { error: 'no_key', message: 'The OpenAI key is not set up in Netlify.' });
+    // 503 + "unavailable": the app says "AI isn't available right now" and offers a way without AI
+    return reply(503, { error: 'unavailable', message: "AI isn't available right now.", detail: 'OPENAI_API_KEY is not set in Netlify.' });
   }
 
   let body;
@@ -203,9 +205,13 @@ exports.handler = async (event) => {
 
     return reply(400, { error: 'bad_request', message: 'Unknown task.' });
   } catch (error) {
-    if (error.status === 401) return reply(502, { error: 'bad_key', message: 'OpenAI refused the key. Check OPENAI_API_KEY in Netlify.' });
-    if (error.status === 429) return reply(429, { error: 'rate_limit', message: 'OpenAI is busy or the account is out of credit. Try again in a minute.' });
+    // Messages are for the person using the app; "detail" is for the developer (shown in the browser console)
+    if (error.status === 401) return reply(503, { error: 'unavailable', message: "AI isn't available right now.", detail: 'OpenAI refused the key. Check OPENAI_API_KEY in Netlify.' });
+    if (error.status === 429 && error.code === 'insufficient_quota') {
+      return reply(503, { error: 'unavailable', message: "AI isn't available right now.", detail: 'The OpenAI account is out of credit.' });
+    }
+    if (error.status === 429) return reply(429, { error: 'busy', message: 'The AI is busy. Try again in a minute.' });
     console.error(error);
-    return reply(502, { error: 'ai_failed', message: 'The AI could not answer this time. Try again.' });
+    return reply(502, { error: 'ai_failed', message: "The AI couldn't answer this time. Try again." });
   }
 };
