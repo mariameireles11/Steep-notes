@@ -4,7 +4,7 @@
   ------------------------------------------------------------
   What Steep Notes is, in one scroll. Shown once to people whose notebook is empty
   (index.html sends them here), and always reachable from the 亀鷺 seal and "How it works".
-  People who already have tastings see Log · Notebook at the top and a "Welcome back" card.
+  Log · Notebook sit at the top, like in the app. People who already have tastings also get a "Welcome back" card.
   Uses style.css for colours, fonts, header and buttons; welcome.css for the page itself.
   Every link back to the app ends in #log or #notebook, so index.html never sends people here again.
 -->
@@ -28,11 +28,10 @@
         <span class="brand-name">Steep Notes</span>
       </a>
       <span class="season-kanji" id="seasonKanji" aria-hidden="true">冬</span>
-      <!-- New visitors: one link. Returning (tastings on this device): Log · Notebook. -->
-      <nav aria-label="Open the app" class="w-nav">
-        <a href="index.html#log" id="navOpen">Open the app</a>
-        <a href="index.html#log" id="navLog" hidden>Log</a>
-        <a href="index.html#notebook" id="navBook" hidden>Notebook</a>
+      <!-- Same two screens as the app's own tabs -->
+      <nav aria-label="Screens" class="w-nav">
+        <a href="index.html#log">Log</a>
+        <a href="index.html#notebook">Notebook</a>
       </nav>
     </div>
   </header>

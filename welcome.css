@@ -14,7 +14,6 @@
   border-radius: 999px; font-weight: 600; font-size: 15px; color: var(--ink); text-decoration: none;
 }
 .w-nav a:hover { background: rgba(42, 38, 32, .08); }
-.w-nav #navOpen { background: var(--action); color: var(--paper); }
 
 .btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
 .btn.big { min-height: 52px; padding: 0 26px; font-size: 17px; border-radius: 999px; }

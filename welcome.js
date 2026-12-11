@@ -2,7 +2,7 @@
    STEEP NOTES · WELCOME PAGE BEHAVIOUR
    1. Remembers that this device has seen the page (index.html stops sending people here)
    2. Paints the header in today's season colour, like the app
-   3. Returning visitors (own tastings or drafts on this device): Log · Notebook + "Welcome back"
+   3. Returning visitors (own tastings or drafts on this device): "Welcome back" card
    Reads the same localStorage keys as script.js. Writes only steepnotes.welcomeSeen.
    ========================================================= */
 
@@ -39,9 +39,6 @@ try { localStorage.setItem('steepnotes.welcomeSeen', '1'); } catch (e) { /* stor
   try { drafts = JSON.parse(read('steepnotes.drafts') || '{}') || {}; } catch (e) { drafts = {}; }
   if (!own.length && !Object.keys(drafts).length) return;
 
-  document.getElementById('navOpen').hidden = true;
-  document.getElementById('navLog').hidden = false;
-  document.getElementById('navBook').hidden = false;
   document.getElementById('backCard').hidden = false;
 
   const n = own.length;
