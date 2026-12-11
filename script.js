@@ -229,6 +229,7 @@ let book = loadBook();
 function blankTasting() {
   return {
     id: 't' + Date.now(), tea: '', vendor: '', date: today(), takeaway: '', rating: 0, photo: '',
+    open: true,      // not finished yet: listed under "To finish" in the Notebook until Finish
     grams: '', ml: '', temp: '',
     infusions: [{ notes: '', color: 1, seconds: '', best: false }]
   };
@@ -236,7 +237,13 @@ function blankTasting() {
 
 let current = blankTasting();
 let isEditing = false;        // true when the form shows a tasting that's already saved
-let format = readSetting('steepnotes.format') === 'caption' ? 'caption' : 'post';   // 'post' or 'caption', the last one used
+// Share formats: everyone shares somewhere else, so the last one used is remembered on this device
+const FORMATS = {
+  caption: { label: 'Instagram', what: 'caption', copy: 'Copy caption', file: '-instagram' },
+  post:    { label: 'Blog · Substack', what: 'post', copy: 'Copy post', file: '' },
+  notion:  { label: 'Notion', what: 'Notion page', copy: 'Copy for Notion', file: '-notion' }
+};
+let format = FORMATS[readSetting('steepnotes.format')] ? readSetting('steepnotes.format') : 'post';
 let confirmingDelete = false;
 
 
@@ -269,6 +276,27 @@ function toMarkdown(t, kind) {
       best ? 'The ' + ordinal(best.number) + ' steep was the one.' : '',
       [notes.length ? notes.length + ' steeps' : '', brewing, stars].filter(Boolean).join(' · '),
       tags.join(' ')
+    ].filter(Boolean).join('\n\n');
+  }
+
+  // --- Notion page: properties, then one table row per infusion (Notion turns pasted Markdown into blocks) ---
+  if (kind === 'notion') {
+    const cell = (text) => String(text).replace(/\|/g, '/').replace(/\s*\n\s*/g, ' ');
+    const props = [
+      t.vendor && '- **Vendor:** ' + t.vendor,
+      t.date && '- **Date:** ' + niceDate(t.date),
+      stars && '- **Rating:** ' + stars,
+      brewing && '- **Brewing:** ' + brewing,
+      notes.length && '- **Steeps:** ' + notes.length + (best ? ' (best: ' + ordinal(best.number) + ')' : '')
+    ].filter(Boolean).join('\n');
+    const rows = notes.map((inf) => '| ' + [ordinal(inf.number) + (inf.best ? ' ★' : ''), inf.seconds ? inf.seconds + ' s' : '',
+      LIQUOR[inf.color][0], cell(inf.notes.trim())].join(' | ') + ' |');
+    return [
+      '# ' + name,
+      props,
+      t.takeaway && '> ' + t.takeaway,
+      '## Steep by steep',
+      rows.length ? '| Steep | Time | Cup | Notes |\n| --- | --- | --- | --- |\n' + rows.join('\n') : '_No notes yet._'
     ].filter(Boolean).join('\n\n');
   }
 
@@ -445,7 +473,7 @@ async function writeDraftWithAI() {
     showMsg($('aiDraftMsg'), 'Add some notes first, so the AI has something to write from.', true);
     return;
   }
-  const controller = startAI(button, 'The AI is writing your ' + (kind === 'caption' ? 'caption' : 'post') + '…', $('aiDraftMsg'));
+  const controller = startAI(button, 'The AI is writing your ' + FORMATS[kind].what + '…', $('aiDraftMsg'));
   try {
     // Was: "// AQUI ENTRA A IA" (template only)
     const data = await callAI({ task: 'draft', kind, tasting }, controller);
@@ -475,7 +503,11 @@ let captureResult = null;   // the last result, waiting for "Use these notes"
 // (target 'capture') or straight into one infusion's notes (target = its index).
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let dictation = null;      // { recognizer, target }
-let dictationMsg = null;   // { target, text, error }: the message under the mic that was used
+let dictationMsg = null;   // { target, text, error, fix }: the message under the mic that was used
+let dictatedFrom = {};     // target → where this dictation's text starts in the field, for "Fix words"
+// Dictation mishears in a noisy room: after each dictation the field is marked "check me" and
+// "Fix words" selects what was just heard, ready to type over. The mark goes once you edit or tap in.
+const FIX_TEXT = 'Noise can mix up words. Tap the text to fix it.';
 
 const MIC_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 
@@ -487,6 +519,46 @@ function dictationNote(target, text, isError = false) {
   const el = $('infMsg' + target);
   if (el) showMsg(el, text, isError);
 }
+
+// The field that dictation writes into
+function dictationField(target) {
+  return target === 'capture' ? $('captureText') : target === 'takeaway' ? $('fTakeaway') : $('notes' + target);
+}
+// After a dictation: mark the field and offer "Fix words"
+function askToCheck(target) {
+  const field = dictationField(target);
+  if (field) field.classList.add('check');
+  const msg = target === 'capture' ? $('captureMsg') : target === 'takeaway' ? $('takeawayMsg') : $('infMsg' + target);
+  if (target !== 'capture' && target !== 'takeaway') dictationMsg = { target, text: FIX_TEXT, fix: true };
+  if (!msg) return;
+  showMsg(msg, target === 'capture' ? 'Got it. ' + FIX_TEXT + ' Then make infusion notes.' : FIX_TEXT);
+  msg.insertAdjacentHTML('beforeend', ` <button class="link fix-btn" type="button" data-fix="${target}">Fix words</button>`);
+}
+function clearCheck(field) {
+  if (!field || !field.classList.contains('check')) return;
+  field.classList.remove('check');
+  const target = field.id === 'captureText' ? 'capture' : field.id === 'fTakeaway' ? 'takeaway' : Number(field.dataset.notes);
+  const msg = target === 'capture' ? $('captureMsg') : target === 'takeaway' ? $('takeawayMsg') : $('infMsg' + target);
+  if (msg && msg.querySelector('.fix-btn')) showMsg(msg, '');
+  if (dictationMsg && dictationMsg.target === target) dictationMsg = null;
+}
+// "Fix words": select the text from the last dictation, so typing replaces it
+function fixWords(target) {
+  const field = dictationField(target);
+  if (!field) return;
+  const from = Math.min(dictatedFrom[target] || 0, field.value.length);
+  clearCheck(field);
+  field.focus();
+  field.setSelectionRange(from, field.value.length);
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-fix]');
+  if (!b) return;
+  const t = b.dataset.fix;
+  fixWords(t === 'capture' || t === 'takeaway' ? t : Number(t));
+});
+// Tapping into the field or editing it counts as checking it
+document.addEventListener('focusin', (e) => { if (e.target.classList && e.target.classList.contains('check')) clearCheck(e.target); });
 
 // Keeps every mic button in step with the dictation state (without redrawing the cards)
 function updateMicButtons() {
@@ -511,6 +583,13 @@ function stopDictation() {
 
 // Adds one piece of dictated text to the right place
 function addDictated(target, text, newSession) {
+  if (newSession) {
+    const field = dictationField(target);
+    const len = target === 'capture' ? (field ? field.value.replace(/\s+$/, '').length : 0)
+      : target === 'takeaway' ? current.takeaway.replace(/\s+$/, '').length
+      : current.infusions[target] ? current.infusions[target].notes.replace(/\s+$/, '').length : 0;
+    dictatedFrom[target] = len ? len + (target === 'capture' ? 1 : target === 'takeaway' ? 1 : 2) : 0;
+  }
   if (target === 'capture') {
     const box = $('captureText');
     const before = box.value.replace(/\s+$/, '');
@@ -548,16 +627,19 @@ function startDictation(target) {
   const recognizer = new SpeechRecognition();
   recognizer.lang = navigator.language || 'en-GB';
   recognizer.continuous = true;
-  recognizer.interimResults = false;
+  recognizer.interimResults = true;      // show what's being heard as you speak, so mistakes are easy to spot
   let heard = false;
   let failed = false;
 
   recognizer.onresult = (e) => {
+    let hearing = '';
     for (let i = e.resultIndex; i < e.results.length; i++) {
-      if (!e.results[i].isFinal) continue;
       const text = e.results[i][0].transcript.trim();
+      if (!e.results[i].isFinal) { hearing += ' ' + text; continue; }
       if (text) { addDictated(target, text, !heard); heard = true; }
     }
+    hearing = hearing.trim();
+    dictationNote(target, hearing ? 'Hearing: “' + hearing + '…”' : 'Listening… tap the mic again to stop.');
   };
   recognizer.onerror = (e) => {
     failed = true;
@@ -571,8 +653,8 @@ function startDictation(target) {
     if (dictation && dictation.recognizer === recognizer) dictation = null;
     updateMicButtons();
     if (failed) return;
-    if (target === 'capture') dictationNote(target, heard ? 'Got it. Check the text, then make infusion notes.' : '');
-    else dictationNote(target, '');
+    dictationNote(target, '');
+    if (heard) askToCheck(target);
   };
 
   dictation = { recognizer, target };
@@ -766,6 +848,10 @@ const LAST_KEY = 'steepnotes.last';       // id of the tasting that was open las
 const LAST_AT_KEY = 'steepnotes.lastAt';  // when it last changed (ms)
 const BASELINES_KEY = 'steepnotes.baselines';   // { tastingId: { base, day } }: old tastings as they were when first opened today
 const REOPEN_HOURS = 3;                   // back within 3 hours: the same tasting is still open; later: a new one, with "Continue?"
+// A tasting stays unfinished (open: true) until Finish, however long that takes: it waits in the
+// Notebook under "To finish", so you can taste at a friend's and finish at home. Tastings saved
+// before this existed have no "open" and count as finished.
+const isUnfinished = (t) => Boolean(t && t.open);
 
 let baselines = {};
 try { baselines = JSON.parse(readSetting(BASELINES_KEY) || '{}') || {}; } catch (e) { baselines = {}; }
@@ -1085,10 +1171,11 @@ function renderInfusions() {
       </div>
       <label for="notes${i}">Notes</label>
       <div class="notes-field">
-        <textarea id="notes${i}" data-notes="${i}" placeholder="${i === 0 ? 'Dry leaf · aroma · colour · taste · finish' : 'Aroma · colour · taste · finish'}">${escapeHtml(inf.notes)}</textarea>
+        <textarea id="notes${i}" data-notes="${i}"${dictationMsg && dictationMsg.target === i && dictationMsg.fix ? ' class="check"' : ''} placeholder="${i === 0 ? 'Dry leaf · aroma · colour · taste · finish' : 'Aroma · colour · taste · finish'}">${escapeHtml(inf.notes)}</textarea>
         ${SpeechRecognition ? `<button class="icon-btn mic" type="button" data-mic="${i}" aria-pressed="false" title="Dictate">${MIC_SVG}</button>` : ''}
       </div>
-      <p class="note inf-msg${dictationMsg && dictationMsg.target === i && dictationMsg.error ? ' error' : ''}" id="infMsg${i}" role="status" aria-live="polite">${dictationMsg && dictationMsg.target === i ? escapeHtml(dictationMsg.text) : ''}</p>
+      <p class="note inf-msg${dictationMsg && dictationMsg.target === i && dictationMsg.error ? ' error' : ''}" id="infMsg${i}" role="status" aria-live="polite">${dictationMsg && dictationMsg.target === i ? escapeHtml(dictationMsg.text) +
+        (dictationMsg.fix ? ` <button class="link fix-btn" type="button" data-fix="${i}">Fix words</button>` : '') : ''}</p>
       <span class="label" id="cupLabel${i}">Cup colour: <span class="chosen">${LIQUOR[inf.color][0]}</span></span>
       <div class="swatches" role="radiogroup" aria-labelledby="cupLabel${i}">
         ${LIQUOR.map(([label, color], j) =>
@@ -1269,7 +1356,7 @@ function renderMarkdown() {
     : ai.basedOn === fingerprint(current) ? 'AI draft.'
     : 'AI draft. Your notes changed since, so write again to update it.';
   $('templateBtn').hidden = !ai;
-  $('copyBtn').textContent = format === 'caption' ? 'Copy caption' : 'Copy post';
+  $('copyBtn').textContent = FORMATS[format].copy;
   $('downloadPhotoBtn').hidden = !current.photo;
   renderFinishSummary();
   renderAddButton();
@@ -1338,7 +1425,8 @@ function renderBook() {
     ? `Nothing of yours yet. These ${total} example tasting${total > 1 ? 's' : ''} show what a notebook looks like; delete them whenever you like.`
     : total
     ? `${total} tasting${total > 1 ? 's' : ''} on this device${samples ? `, ${samples} of them sample${samples > 1 ? 's' : ''} you can delete` : ''}.`
-    : 'Nothing logged yet.') + (unsavedNew.length ? ` ${unsavedNew.length} unsaved draft${unsavedNew.length > 1 ? 's' : ''}.` : '');
+    : 'Nothing logged yet.') + (unsavedNew.length ? ` ${unsavedNew.length} unsaved draft${unsavedNew.length > 1 ? 's' : ''}.` : '')
+    + (book.some(isUnfinished) ? ` ${book.filter(isUnfinished).length} not finished yet.` : '');
   $('hemisphere').value = hemisphere;
   renderBackupNote();
   renderStorageWarning();
@@ -1352,8 +1440,11 @@ function renderBook() {
   const query = $('search').value.trim().toLowerCase();
   const matches = (t) => !query || [t.tea, t.vendor, t.takeaway, ...t.infusions.map((inf) => inf.notes)]
     .join(' ').toLowerCase().includes(query);
-  const sorted = entries.filter(matches).sort((a, b) => b.date.localeCompare(a.date));
-  if (!sorted.length) {
+  const all = entries.filter(matches).sort((a, b) => b.date.localeCompare(a.date));
+  // Not finished yet (and drafts) go first, in their own group, so they're easy to pick up again
+  const toFinish = all.filter((t) => t._draft || isUnfinished(t));
+  const sorted = all.filter((t) => !toFinish.includes(t));
+  if (!all.length) {
     $('seasonGroups').innerHTML = `<div class="empty">No tastings match “${escapeHtml(query)}”.</div>`;
     return;
   }
@@ -1370,7 +1461,8 @@ function renderBook() {
   // 3. Build the HTML
   const card = (t) => {
     const tag = t._draft ? '<span class="draft-tag">Draft, not saved</span>'
-      : drafts[t.id] ? '<span class="draft-tag">Unsaved changes</span>' : '';
+      : drafts[t.id] ? '<span class="draft-tag">Unsaved changes</span>'
+      : isUnfinished(t) ? '<span class="unfinished-tag">Not finished</span>' : '';
     return `
     <button class="card" data-id="${escapeHtml(t.id)}" style="--c:${SEASONS[seasonOf(t.date)].color}">
       ${t.photo ? `<img src="${escapeHtml(t.photo)}" alt="">` : ''}
@@ -1384,7 +1476,16 @@ function renderBook() {
     </button>`;
   };
 
-  $('seasonGroups').innerHTML = groups.map((g) => {
+  const finishGroup = toFinish.length ? `
+      <section class="season-group unfinished-group">
+        <h3 class="season-title">
+          <span class="season-badge" aria-hidden="true">…</span>
+          <span>To finish</span>
+          <small>${toFinish.length} tasting${toFinish.length > 1 ? 's' : ''} · tap to continue, then Finish</small>
+        </h3>
+        <div class="cards">${toFinish.map(card).join('')}</div>
+      </section>` : '';
+  $('seasonGroups').innerHTML = finishGroup + groups.map((g) => {
     const s = SEASONS[g.season];
     return `
       <section class="season-group" style="--c:${s.color}">
@@ -1668,7 +1769,7 @@ $('downloadPhotoBtn').onclick = () => {
   link.click();
 };
 
-// Post / Caption switch (starts on the last one used)
+// Format switch: Instagram / Blog · Substack / Notion (starts on the last one used)
 document.querySelectorAll('[data-format]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.format === format));
 document.querySelectorAll('[data-format]').forEach((button) => {
   button.onclick = () => {
@@ -1745,8 +1846,39 @@ function plainText(md) {
 function saveIfContent() {
   if (hasContent() && (isUnsaved() || !isEditing)) writeToBook();
 }
-$('copyBtn').onclick = () => { saveIfContent(); copyText(makeDraft(current, format), $('saveMsg')); };
-$('downloadBtn').onclick = () => { saveIfContent(); downloadFile(slug(current.tea) + (format === 'caption' ? '-caption' : '') + '.md', makeDraft(current, format)); };
+// Blog · Substack: Substack and most blog editors don't read Markdown, so Copy puts formatted text
+// (headings, bold, quotes) on the clipboard, with the plain text as a fallback.
+function inlineHtml(text) {
+  return escapeHtml(text).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/(^|\s)\*([^*]+)\*/g, '$1<em>$2</em>')
+    .replace(/(^|\s)_([^_]+)_/g, '$1<em>$2</em>');
+}
+function richHtml(md) {
+  return md.split(/\n{2,}/).map((block) => {
+    if (/^!\[/.test(block)) return '';                                  // the photo goes in by hand
+    const h = block.match(/^(#{1,3}) (.*)$/);
+    if (h) return '<h' + h[1].length + '>' + inlineHtml(h[2]) + '</h' + h[1].length + '>';
+    if (/^> /.test(block)) return '<blockquote>' + inlineHtml(block.replace(/^> /gm, '')) + '</blockquote>';
+    return '<p>' + inlineHtml(block).replace(/\n/g, '<br>') + '</p>';
+  }).join('');
+}
+async function copyFormatted(md, messageEl) {
+  try {
+    await navigator.clipboard.write([new ClipboardItem({
+      'text/html': new Blob([richHtml(md)], { type: 'text/html' }),
+      'text/plain': new Blob([plainText(md)], { type: 'text/plain' })
+    })]);
+    flash(messageEl, 'Copied with formatting. Paste it into Substack or your blog');
+  } catch (e) {
+    copyText(md, messageEl);
+  }
+}
+$('copyBtn').onclick = () => {
+  saveIfContent();
+  const text = makeDraft(current, format);
+  if (format === 'post' && window.ClipboardItem) copyFormatted(text, $('saveMsg'));
+  else copyText(text, $('saveMsg'));      // Instagram: plain text; Notion: Markdown, which Notion turns into blocks
+};
+$('downloadBtn').onclick = () => { saveIfContent(); downloadFile(slug(current.tea) + FORMATS[format].file + '.md', makeDraft(current, format)); };
 
 // Phone share sheet: text + photo. The text is copied too, because some apps
 // (Instagram) take only the photo from a share.
@@ -1798,6 +1930,7 @@ function finishTasting(share) {
   if (!hasContent()) { $('finishErr').hidden = false; return; }   // no empty "Untitled tea" in the notebook
   stopDictation();
   stopTimer();
+  delete current.open;               // finished: leaves "To finish" in the Notebook
   const ok = writeToBook();
   writeSetting(LAST_KEY, '');        // finished: next visit starts a new tasting
   forgetBaseline(current.id);
@@ -1831,7 +1964,10 @@ $('saveBtn').onclick = () => { if (finishedNow) { finishedNow = false; startNew(
 $('finishSummary').onclick = openFinish;
 $('finishSave').onclick = () => finishTasting(false);
 $('finishShare').onclick = () => finishTasting(true);
-$('finishLater').onclick = () => $('finishDialog').close();
+$('finishLater').onclick = () => {
+  $('finishDialog').close();
+  if (hasContent()) { saveIfContent(); flash($('saveMsg'), 'Kept. It waits in the Notebook under To finish'); }
+};
 $('finishDialog').addEventListener('click', (e) => { if (e.target === $('finishDialog')) $('finishDialog').close(); });
 $('finishDialog').addEventListener('close', () => { if (dictation && dictation.target === 'takeaway') stopDictation(); });
 $('takeawayMic').innerHTML = MIC_SVG;
@@ -1949,7 +2085,9 @@ $('seasonGroups').onclick = (e) => {
   const saved = book.find((b) => b.id === id);
   const draft = drafts[id];
   if (!saved && !draft) return;
-  openTasting(saved || draft.data, Boolean(saved));
+  const t = saved || draft.data;
+  openTasting(t, Boolean(saved), !saved || isUnfinished(t));
+  if (!saved || isUnfinished(t)) rememberLast(id);
   showScreen('log');
   measureBars();
 };
@@ -2126,6 +2264,8 @@ const lastId = readSetting(LAST_KEY);
 const lastSaved = lastId && book.find((b) => b.id === lastId);
 const lastTasting = lastId && (lastSaved || (drafts[lastId] && drafts[lastId].data));
 const lastAt = Number(readSetting(LAST_AT_KEY)) || 0;
+// Saved before "To finish" existed: the tasting in progress was never finished, so mark it
+if (lastSaved && !('open' in lastSaved)) { lastSaved.open = true; saveBook(book); }
 if (lastTasting && Date.now() - lastAt < REOPEN_HOURS * 3600 * 1000) {
   openTasting(lastTasting, Boolean(lastSaved), true);
 } else {
@@ -2135,9 +2275,10 @@ if (lastTasting && Date.now() - lastAt < REOPEN_HOURS * 3600 * 1000) {
     const when = lastAt ? relativeDay(new Date(lastAt - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)) : '';
     const reopen = () => { openTasting(lastTasting, Boolean(lastSaved), true); measureBars(); };
     // Finish catches the closing questions (rating, takeaway, photo) for people who put the phone down after the last cup
-    setNotice((name || 'Your last tasting') + (when ? ' from ' + when : '') + ' isn’t finished. Add a rating and takeaway?',
+    // "Later" doesn't lose it: it stays under "To finish" in the Notebook, and this notice stops asking
+    setNotice((name || 'Your last tasting') + (when ? ' from ' + when : '') + ' isn’t finished. Finish it now, or later from the Notebook.',
       'Finish', () => { reopen(); openFinish(); },
-      'No', () => writeSetting(LAST_KEY, ''),
+      'Later', () => writeSetting(LAST_KEY, ''),
       { label: 'Continue', onAction: reopen });
   } else {
     showNotice();

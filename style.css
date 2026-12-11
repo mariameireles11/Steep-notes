@@ -670,3 +670,15 @@ pre {
 
 .details-box summary .muted{font-weight:400;margin-left:6px}
 .details-box[open] summary{margin-bottom:10px}
+
+/* Dictation: "check me" mark on the field after dictating, and the "Fix words" button */
+textarea.check, input.check { background: #fbf3df; border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+.fix-btn { min-height: 32px; padding: 0 4px; font-size: 14px; }
+
+/* Share: three formats on their own row */
+.format-switch { flex: 1 1 100%; }
+.format-switch button { flex: 1; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+
+/* Notebook: tastings to finish later */
+.unfinished-group { --c: var(--gold); }
+.unfinished-tag { font-size: 13px; font-weight: 600; color: var(--ink); background: var(--gold); border-radius: 999px; padding: 0 8px; }
