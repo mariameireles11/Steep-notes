@@ -77,6 +77,16 @@
         <button class="btn ghost small" type="button" id="introClose">Got it</button>
       </div>
 
+      <!-- One message at a time, on top of the form: "Continue <tea>?" after a break,
+           storage nearly full, or a backup reminder every 5 tastings -->
+      <div class="intro notice" id="notice" role="status" hidden>
+        <p id="noticeText"></p>
+        <span class="notice-actions">
+          <button class="btn small" type="button" id="noticeAction"></button>
+          <button class="btn ghost small" type="button" id="noticeClose"></button>
+        </span>
+      </div>
+
       <div class="log-head">
         <p class="tasting-no"><span id="tastingNo">TASTING NO. 01</span></p>
         <span class="log-actions">
@@ -141,7 +151,7 @@
         </section>
 
         <div class="two-cols">
-          <div><label for="fTea">Tea <span class="muted">(required)</span></label><input id="fTea" type="text" placeholder="e.g. Lishan oolong" autocomplete="off" list="teaList" required aria-required="true" aria-describedby="fTeaErr"><p class="field-err" id="fTeaErr" hidden>Give the tea a name to save it.</p></div>
+          <div><label for="fTea">Tea</label><input id="fTea" type="text" placeholder="e.g. Lishan oolong" autocomplete="off" list="teaList"></div>
           <div><label for="fDate">Date</label><input id="fDate" type="date"></div>
         </div>
         <!-- Tea names from your notebook: suggestions while typing, and the last three as one-tap chips
@@ -220,11 +230,18 @@
       <p class="sub" id="bookSummary"></p>
       <p class="storage-warn" id="storageWarn" role="alert" hidden></p>
       <div class="toolbar">
-        <button class="btn" id="backupBtn">Back up</button>
-        <label class="btn" for="restoreInput" id="restoreLabel">Restore</label>
+        <!-- Back up, Restore and Download all live in one menu -->
+        <details class="pop-menu" id="backupMenu">
+          <summary class="btn">Backup <span aria-hidden="true">▾</span></summary>
+          <div class="pop">
+            <button type="button" id="backupBtn">Back up to a file</button>
+            <label for="restoreInput" id="restoreLabel">Restore from a file</label>
+            <button type="button" id="downloadAllBtn">Download all as Markdown</button>
+          </div>
+        </details>
         <input id="restoreInput" type="file" accept=".json,application/json" class="visually-hidden">
-        <button class="btn" id="downloadAllBtn">Download all (.md)</button>
         <button class="link" type="button" data-help>How it works</button>
+        <a class="link" href="welcome.html">About</a>
       </div>
       <p class="note backup-note" id="backupNote"></p>
       <div class="toolbar">
@@ -335,6 +352,7 @@
   <dialog class="fb finish" id="finishDialog" aria-labelledby="finishTitle">
     <h2 class="fb-title" id="finishTitle" tabindex="-1">Finish tasting</h2>
     <p class="sub">All optional. You can change it later.</p>
+    <p class="fb-error" id="finishErr" role="alert" hidden>Nothing to save yet. Add a name, a note or a rating first.</p>
 
     <!-- Only shown when the tea has no name yet -->
     <div class="field" id="finishTeaRow" hidden>
@@ -380,18 +398,25 @@
        ========================================================= -->
   <dialog class="fb help" id="helpDialog" aria-labelledby="helpTitle">
     <h2 class="fb-title" id="helpTitle" tabindex="-1">How Steep Notes works</h2>
-    <h3>Where your notes live</h3>
+    <div class="help-toc" role="navigation" aria-label="Sections">
+      <button class="link" type="button" data-goto="helpData">Your notes and backup</button>
+      <button class="link" type="button" data-goto="helpLog">Logging and the timer</button>
+      <button class="link" type="button" data-goto="helpAi">Quick capture and AI</button>
+      <button class="link" type="button" data-goto="helpShare">Share</button>
+      <button class="link" type="button" data-goto="helpSeasons">Seasons</button>
+    </div>
+    <h3 id="helpData">Where your notes live</h3>
     <p>Only in this browser, on this device. Nothing is sent to a server when you save. Clearing the browser's data, using a private window, or changing phone or browser loses them.</p>
-    <p><b>Back up</b> from the Notebook now and then. It downloads one file with all your tastings and photos. <b>Restore</b> reads that file back, on this device or a new one.</p>
-    <h3>Logging a tasting</h3>
+    <p><b>Back up</b> from the Notebook (Backup menu) now and then. It downloads one file with all your tastings and photos. <b>Restore</b> reads that file back, on this device or a new one. Steep Notes reminds you every 5 tastings.</p>
+    <h3 id="helpLog">Logging a tasting</h3>
     <p>Name the tea (your recent teas are one tap away), then steep. Tap the mic on a card to dictate that infusion's notes while you taste. <b>Next steep</b> adds the next infusion and starts its timer in one tap. Earlier infusions fold into one line; tap one to open it.</p>
-    <p>The timer counts down to the seconds in the field (or to the grey suggestion: the last steep plus 10 s), then vibrates and beeps. Stop it when you pour, and it fills in the real time. With no target it simply counts up. The screen stays on while it runs.</p>
-    <p>Once the tea has a name, the tasting saves itself in your notebook as you go. Without a name it's kept as a draft. When you've finished the tea, tap <b>Finish</b> to add a rating, a takeaway and a photo, then save or share. Changed an old tasting by mistake? <b>Undo changes</b> puts it back as it was when you opened it.</p>
-    <h3>Quick capture and AI</h3>
-    <p>For several infusions at once: dictate, type or photograph rough notes, and Steep Notes turns them into one note per infusion, added after the ones you already have. That step, the photo reading and "Write with AI" send your text or photo to an AI service (OpenAI). Dictation runs in your browser. If the AI isn't available, the notes are split by line instead (a new line, or "first", "second"…, starts an infusion).</p>
-    <h3>Share</h3>
+    <p>The timer counts down to the seconds in the field, or to the grey suggestion: the same steep the last time you logged this tea, otherwise the last steep plus 10 s. Then it vibrates and beeps. Stop it when you pour, and it fills in the real time. With no target it simply counts up. The screen stays on while it runs.</p>
+    <p>Once the tea has a name, the tasting saves itself in your notebook as you go. Without a name it's kept as a draft. When you've finished the tea, tap <b>Finish</b> to add a rating, a takeaway and a photo, then save or share. Come back within a few hours and the same tasting is still open; after a longer break the app starts a new one and offers to continue the last. Changed an old tasting by mistake? <b>Undo changes</b> puts it back as it was when you first opened it today. <b>Done</b> closes an old tasting and goes back to the Notebook.</p>
+    <h3 id="helpAi">Quick capture and AI</h3>
+    <p>For several infusions at once: dictate, type or photograph rough notes, and Steep Notes turns them into one note per infusion, added after the ones you already have. That step, the photo reading and "Write with AI" send your text or photo to an AI service (OpenAI). Dictation runs in your browser. If the AI isn't available, the notes are split by line instead (a new line, or "first", "second"…, starts an infusion), and the AI buttons say "paused" until you close the tab.</p>
+    <h3 id="helpShare">Share</h3>
     <p>Turns the tasting into a blog post or an Instagram caption. <b>Share…</b> opens your phone's share sheet with the text and the photo (the text is also copied, since some apps, like Instagram, only take the photo). Copy and Download work everywhere. Sharing also saves the tasting.</p>
-    <h3>Seasons</h3>
+    <h3 id="helpSeasons">Seasons</h3>
     <p>Each tasting gets a season from its date and your hemisphere, with a traditional Japanese colour. Change the hemisphere in the Notebook.</p>
     <p><a href="welcome.html">About Steep Notes</a>: what it is and who it's for, in one page.</p>
     <div class="fb-actions"><button class="btn primary" type="button" id="helpClose">Close</button></div>

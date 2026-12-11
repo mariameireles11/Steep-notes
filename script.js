@@ -308,6 +308,24 @@ function toMarkdown(t, kind) {
 
 const AI_URL = '/.netlify/functions/chat';
 
+// Once the AI has said "unavailable", the app stops asking for the rest of the visit (until the tab closes):
+// the AI buttons say "paused" and act straight away (split by line, keep the template).
+const AI_PAUSED_KEY = 'steepnotes.aiPaused';
+let aiPaused = false;
+try { aiPaused = sessionStorage.getItem(AI_PAUSED_KEY) === '1'; } catch (e) { aiPaused = false; }
+function pauseAI() {
+  aiPaused = true;
+  try { sessionStorage.setItem(AI_PAUSED_KEY, '1'); } catch (e) { /* this page only */ }
+  renderAIPaused();
+}
+function renderAIPaused() {
+  document.querySelectorAll('.ai-tag').forEach((tag) => {
+    tag.textContent = aiPaused ? 'AI paused' : 'AI';
+    tag.classList.toggle('paused', aiPaused);
+  });
+  if (!aiController) $('captureBtn').textContent = aiPaused ? 'Split into infusions' : 'Make infusion notes';
+}
+
 // Sends one job to the function and returns its answer.
 // If anything fails, it throws an Error whose message is ready to show,
 // with error.code = 'unavailable' (AI can't answer at all right now), 'busy',
@@ -320,6 +338,7 @@ async function callAI(payload, controller = new AbortController()) {
     return error;
   };
 
+  if (aiPaused) throw fail('unavailable', "AI is paused right now.");
   // Opened with a double-click (file://): there is no server, so no AI
   if (location.protocol === 'file:') {
     throw fail('unavailable', "AI isn't available when the app is opened as a file.", 'Open the Netlify site, or run "netlify dev".');
@@ -348,6 +367,7 @@ async function callAI(payload, controller = new AbortController()) {
   if (response.ok) return data;
   // 404: no function on this site. 503: no credit or no key (see chat.js).
   if (response.status === 404 || response.status === 503 || data.error === 'unavailable') {
+    pauseAI();
     throw fail('unavailable', "AI isn't available right now.", data.detail || 'AI function missing or not set up (status ' + response.status + ').');
   }
   if (response.status === 429) throw fail('busy', 'The AI is busy. Try again in a minute.');
@@ -370,6 +390,7 @@ function stopAI(button) {
   if (button.dataset.label) button.innerHTML = button.dataset.label;
   button.removeAttribute('aria-busy');
   button.classList.remove('cancellable');
+  renderAIPaused();
 }
 
 // Loading state for a button: disables it and swaps its label while waiting
@@ -433,6 +454,7 @@ async function writeDraftWithAI() {
     renderMarkdown();
   } catch (error) {
     if (error.code === 'cancelled') showMsg($('aiDraftMsg'), 'Cancelled. The template draft is still here.');
+    else if (error.code === 'unavailable') showMsg($('aiDraftMsg'), 'AI is paused right now. The template draft below is ready to copy.');
     else showMsg($('aiDraftMsg'), error.message + ' The template draft below is ready to copy.', true);
   } finally {
     stopAI(button);
@@ -631,7 +653,7 @@ async function makeInfusionNotes() {
     // The AI can't answer at all (no credit, no key, opened as a file): don't make
     // people fail first, split the text without AI straight away
     if (error.code === 'unavailable') {
-      splitWithoutAI("AI isn't available right now, so your notes were split by line. Check them.");
+      splitWithoutAI('AI is paused, so your notes were split by line. Check them.');
       return;
     }
     // Busy or failed: retrying may work, so keep the text and offer both ways
@@ -741,6 +763,17 @@ function closeCapture() {
 
 const DRAFTS_KEY = 'steepnotes.drafts';   // { tastingId: { data, base, isNew, at } }
 const LAST_KEY = 'steepnotes.last';       // id of the tasting that was open last
+const LAST_AT_KEY = 'steepnotes.lastAt';  // when it last changed (ms)
+const BASELINES_KEY = 'steepnotes.baselines';   // { tastingId: { base, day } }: old tastings as they were when first opened today
+const REOPEN_HOURS = 3;                   // back within 3 hours: the same tasting is still open; later: a new one, with "Continue?"
+
+let baselines = {};
+try { baselines = JSON.parse(readSetting(BASELINES_KEY) || '{}') || {}; } catch (e) { baselines = {}; }
+// "Undo changes" lasts until the next Finish / Done, or until the day ends
+Object.keys(baselines).forEach((id) => { if (baselines[id].day !== today()) delete baselines[id]; });
+function storeBaselines() { writeSetting(BASELINES_KEY, JSON.stringify(baselines)); }
+function forgetBaseline(id) { if (baselines[id]) { delete baselines[id]; storeBaselines(); } }
+function rememberLast(id) { writeSetting(LAST_KEY, id); writeSetting(LAST_AT_KEY, String(Date.now())); }
 
 let drafts = {};
 try { drafts = JSON.parse(readSetting(DRAFTS_KEY) || '{}') || {}; } catch (e) { drafts = {}; }
@@ -748,6 +781,9 @@ try { drafts = JSON.parse(readSetting(DRAFTS_KEY) || '{}') || {}; } catch (e) { 
 let baseline = '';        // the open tasting as it was when opened (JSON), for Discard / Undo changes
 let savedJson = '';       // the open tasting as it is in the notebook (JSON); '' = not in the notebook
 let openedSaved = false;  // was it already in the notebook when it was opened?
+let resumed = false;      // the tasting in progress, brought back after a reload or with "Continue"
+// An old tasting opened from the Notebook (not the one you're tasting now): Done, Delete, Undo changes
+const isOld = () => openedSaved && !resumed;
 let saveTimer = null;     // pending autosave
 let statusError = '';     // a problem that stays in the status line until it's fixed (e.g. storage full)
 let lastSavedAt = null;   // time of the last Save in this visit
@@ -780,6 +816,7 @@ function writeToBook() {
   storeDrafts();
   statusError = ok ? '' : "Not saved on this device: storage is full or blocked. Back up from the Notebook and remove some photos.";
   renderTastingNo();
+  renderTitle();
   $('againBtn').hidden = false;
   renderStatus();
   return ok;
@@ -804,11 +841,16 @@ function keepDraft() {
     if (isUnsaved() && (isDirty() || isEditing)) {
       clearTimeout(saveTimer);
       saveTimer = setTimeout(writeToBook, 600);
-      writeSetting(LAST_KEY, current.id);       // reopen it after a reload, until you Finish
+      rememberLast(current.id);                 // reopen it after a reload, until you Finish
+      // An old tasting changed for the first time today: keep how it was, for "Undo changes"
+      if (isOld() && isDirty() && !baselines[current.id]) {
+        baselines[current.id] = { base: baseline, day: today() };
+        storeBaselines();
+      }
     }
   } else if (isDirty()) {
     drafts[current.id] = { data: copyOf(current), base: baseline, isNew: true, at: Date.now() };
-    writeSetting(LAST_KEY, current.id);
+    rememberLast(current.id);
   } else {
     delete drafts[current.id];
   }
@@ -817,7 +859,7 @@ function keepDraft() {
 }
 
 // Opens a tasting in the form (a saved one, a draft, or a new blank one)
-function openTasting(tasting, editing) {
+function openTasting(tasting, editing, resume = false) {
   flushSave();
   stopTimer();
   const saved = book.find((b) => b.id === tasting.id);
@@ -827,13 +869,18 @@ function openTasting(tasting, editing) {
     baseline = draft.base;
   } else {
     current = copyOf(tasting);
-    baseline = asJson(current);
+    // Opened before today and changed: "Undo changes" still goes back to that first version
+    baseline = saved && baselines[tasting.id] ? baselines[tasting.id].base : asJson(current);
   }
   isEditing = Boolean(saved) || (editing && !draft);
   openedSaved = Boolean(saved);
+  resumed = resume;
   savedJson = saved ? asJson(saved) : '';
   lastSavedAt = null;
   confirmingDelete = false;
+  const msg = $('saveMsg');            // a message about the previous tasting doesn't carry over
+  clearTimeout(msg.timer);
+  msg.flashing = false;
   setView('notes');
   renderLog();
 }
@@ -852,6 +899,9 @@ function renderStatus() {
   }
   msg.classList.toggle('dirty', draftOnly);
   $('logDot').hidden = !draftOnly;
+  // Finish for a tasting in progress; Done for an old one opened from the Notebook
+  $('saveBtn').textContent = isOld() ? 'Done' : 'Finish';
+  $('saveBtn').setAttribute('aria-haspopup', isOld() ? 'false' : 'dialog');
   renderDeleteArea();
 }
 
@@ -862,11 +912,15 @@ function renderStatus() {
    from "current".
    =========================================================== */
 
+// The title is the tea's name once it's in the notebook, so it's clear which tasting is open
+function renderTitle() {
+  $('logTitle').textContent = isEditing && current.tea.trim() ? current.tea.trim() : isEditing ? 'Untitled tea' : 'New tasting';
+}
+
 function renderLog() {
-  $('logTitle').textContent = isEditing ? 'Edit tasting' : 'New tasting';
+  renderTitle();
   renderTastingNo();
   $('againBtn').hidden = !isEditing;
-  showTeaError(false);
   $('captureFallback').hidden = true;
 
   $('fTea').value = current.tea;
@@ -913,18 +967,21 @@ function renderTeaHelpers() {
     : '';
 }
 
-// "TASTING NO. 04": counts only your own tastings, never the samples
+// "TASTING NO. 04 · YESTERDAY": counts only your own tastings, never the samples;
+// the date shows when it isn't today
+function relativeDay(isoDate) {
+  if (!isoDate || isoDate === today()) return '';
+  const d = new Date(isoDate + 'T12:00:00');
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return 'yesterday';
+  return niceDate(isoDate);
+}
 function renderTastingNo() {
   const own = book.filter((b) => !b.sample);
   const position = own.findIndex((b) => b.id === current.id);
   const n = position > -1 ? position + 1 : own.length + 1;
-  $('tastingNo').textContent = current.sample ? 'SAMPLE TASTING' : 'TASTING NO. ' + String(n).padStart(2, '0');
-}
-
-// The "Give the tea a name" message next to the Tea field (stays until there is a name)
-function showTeaError(show) {
-  $('fTeaErr').hidden = !show;
-  if (show) $('fTea').setAttribute('aria-invalid', 'true'); else $('fTea').removeAttribute('aria-invalid');
+  const when = relativeDay(current.date);
+  $('tastingNo').textContent = (current.sample ? 'SAMPLE TASTING' : 'TASTING NO. ' + String(n).padStart(2, '0')) + (when ? ' · ' + when.toUpperCase() : '');
 }
 
 // A small SVG cup filled with the liquor colour
@@ -957,17 +1014,28 @@ function isOpen(i) {
   return current.infusions.length === 1 || openInfusions.has(i) || Boolean(steepTimer && steepTimer.i === i);
 }
 
-// Suggested steep time: the previous infusion's seconds plus 10 (shown in grey, used as the timer's target)
+// Suggested steep time (shown in grey, used as the timer's target):
+// the same infusion the last time you logged this tea, otherwise the previous infusion plus 10 s
+function pastSameTea() {
+  const name = current.tea.trim().toLowerCase();
+  if (!name) return null;
+  return book.filter((b) => b.id !== current.id && b.tea.trim().toLowerCase() === name && b.infusions.some((inf) => Number(inf.seconds)))
+    .sort((a, b) => b.date.localeCompare(a.date))[0] || null;
+}
 function suggestedSeconds(i) {
+  const past = pastSameTea();
+  if (past && past.infusions[i] && Number(past.infusions[i].seconds)) return String(Number(past.infusions[i].seconds));
   const prev = current.infusions[i - 1];
   return prev && Number(prev.seconds) ? String(Number(prev.seconds) + 10) : '';
 }
 
 function infusionSummary(inf, i) {
   const snippet = inf.notes.trim().replace(/\s+/g, ' ');
+  // The steep just before the last one shows its whole note: it's the one you compare with
+  const prev = i === current.infusions.length - 2;
   return `
     <div class="infusion folded">
-      <button class="inf-summary" type="button" data-open="${i}" aria-expanded="false">
+      <button class="inf-summary${prev ? ' prev' : ''}" type="button" data-open="${i}" aria-expanded="false">
         <b>${ordinal(i + 1)}</b>
         <span class="dot" style="background:${LIQUOR[inf.color][1]}" aria-hidden="true"></span>
         <span class="visually-hidden">${LIQUOR[inf.color][0]},</span>
@@ -1211,8 +1279,10 @@ function renderDeleteArea() {
     return;
   }
   // Unnamed draft: Discard. Old tasting changed in this visit: Undo changes. Otherwise, saved: Delete.
+  // A tasting started in this visit hides Delete behind ⋯, so it isn't one tap from Finish with wet hands.
   area.innerHTML = isDraftOnly() ? `<button class="btn ghost" id="discardBtn">Discard</button>`
-    : openedSaved && isDirty() ? `<button class="btn ghost" id="revertBtn">Undo changes</button>`
+    : isOld() && isDirty() ? `<button class="btn ghost" id="revertBtn">Undo changes</button>`
+    : isEditing && !isOld() ? `<button class="more" id="deleteBtn" aria-label="More: delete this tasting" title="Delete">⋯</button>`
     : isEditing ? `<button class="btn ghost" id="deleteBtn">Delete</button>` : '';
 }
 
@@ -1369,9 +1439,10 @@ function downloadFile(fileName, text) {
 
 // Undo message: shows for 10 seconds; "Undo" runs the function you pass
 let undoAction = null;
-function showToast(text, onUndo) {
+function showToast(text, onUndo, actionLabel = 'Undo') {
   undoAction = onUndo;
   $('toastText').textContent = text;
+  $('toastUndo').textContent = actionLabel;
   $('toastUndo').hidden = !onUndo;          // a message with nothing to undo shows no button
   $('toast').hidden = false;
   clearTimeout(showToast.timer);
@@ -1414,10 +1485,8 @@ const fieldMap = { fTea: 'tea', fVendor: 'vendor', fDate: 'date', fTakeaway: 'ta
 Object.entries(fieldMap).forEach(([inputId, key]) => {
   $(inputId).addEventListener('input', (e) => {
     current[key] = e.target.value;
-    if (key === 'tea') {
-      if (current.tea.trim()) showTeaError(false);
-      if (!isEditing) renderTeaHelpers();
-    }
+    if (key === 'tea' && !isEditing) renderTeaHelpers();
+    if (key === 'date') renderTastingNo();
     renderMarkdown();
   });
 });
@@ -1683,6 +1752,7 @@ $('shareBtn').onclick = async () => {
   }
 };
 $('downloadAllBtn').onclick = () => {
+  $('backupMenu').open = false;
   const all = book.slice().sort((a, b) => b.date.localeCompare(a.date)).map((t) => makeDraft(t, 'post')).join('\n\n---\n\n');
   downloadFile('steep-notes-' + today() + '.md', all);
   flash($('bookMsg'), 'Downloaded');
@@ -1692,6 +1762,7 @@ $('downloadAllBtn').onclick = () => {
 // then Save or Save & share. A name isn't required: without one it's "Untitled tea".
 function openFinish() {
   stopDictation();
+  $('finishErr').hidden = true;
   const unnamed = !current.tea.trim();
   $('finishTeaRow').hidden = !unnamed;
   $('fTeaFinish').value = current.tea;
@@ -1701,10 +1772,12 @@ function openFinish() {
   $('finishTitle').focus();          // no keyboard popping up straight away
 }
 function finishTasting(share) {
+  if (!hasContent()) { $('finishErr').hidden = false; return; }   // no empty "Untitled tea" in the notebook
   stopDictation();
   stopTimer();
   const ok = writeToBook();
   writeSetting(LAST_KEY, '');        // finished: next visit starts a new tasting
+  forgetBaseline(current.id);
   $('finishDialog').close();
   if (share) {
     setView('draft');
@@ -1714,8 +1787,22 @@ function finishTasting(share) {
     $('saveBtn').focus();
   }
   if (ok) flash($('saveMsg'), 'Saved in your notebook');
+  // Storage or backup reminder, if due: on top of the Log, and as a toast here at the bottom
+  if (showNotice()) showToast($('noticeText').textContent, () => $('noticeAction').click(), 'Back up');
 }
-$('saveBtn').onclick = openFinish;
+// Done (an old tasting): save what's pending and go back to the Notebook
+function doneEditing() {
+  stopDictation();
+  stopTimer();
+  if (isUnsaved()) writeToBook(); else flushSave();
+  writeSetting(LAST_KEY, '');
+  forgetBaseline(current.id);
+  openTasting(blankTasting(), false);
+  showScreen('book');
+  flash($('bookMsg'), 'Saved in your notebook');
+}
+// Bottom bar: Finish opens the sheet; Done (old tasting) closes it. The summary line always opens the sheet.
+$('saveBtn').onclick = () => { if (isOld()) doneEditing(); else openFinish(); };
 $('finishSummary').onclick = openFinish;
 $('finishSave').onclick = () => finishTasting(false);
 $('finishShare').onclick = () => finishTasting(true);
@@ -1727,7 +1814,6 @@ $('takeawayMic').onclick = () => startDictation('takeaway');
 $('fTeaFinish').addEventListener('input', (e) => {
   current.tea = e.target.value;
   $('fTea').value = current.tea;
-  if (current.tea.trim()) showTeaError(false);
   renderMarkdown();
 });
 
@@ -1735,7 +1821,8 @@ $('fTeaFinish').addEventListener('input', (e) => {
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && !$('viewLog').hidden) {
     e.preventDefault();
-    if (writeToBook()) flash($('saveMsg'), 'Saved in your notebook');
+    if (!hasContent()) flash($('saveMsg'), 'Nothing to save yet');
+    else if (writeToBook()) flash($('saveMsg'), 'Saved in your notebook');
   }
 });
 
@@ -1777,6 +1864,7 @@ $('deleteArea').onclick = (e) => {
     delete drafts[current.id];
     storeDrafts();
     writeSetting(LAST_KEY, '');
+    forgetBaseline(current.id);
     openTasting(blankTasting(), false);
     showScreen('book');
     showToast('Deleted “' + (removed.tea || 'Untitled tea') + '”', () => {
@@ -1820,7 +1908,6 @@ $('recentTeas').onclick = (e) => {
   $('fMl').value = current.ml;
   $('fTemp').value = current.temp;
   $('brewBox').open = Boolean(current.grams || current.ml || current.temp);
-  showTeaError(false);
   renderTeaHelpers();
   renderMarkdown();
   document.querySelector('[data-timer="0"]')?.focus();
@@ -1888,7 +1975,13 @@ function renderBackupNote() {
     : 'No backup yet. Your notes live only in this browser.';
 }
 
-$('backupBtn').onclick = () => {
+const BACKUP_COUNT_KEY = 'steepnotes.backupAt';   // how many own tastings there were at the last backup (or "Later")
+const ownCount = () => book.filter((b) => !b.sample && hasContent(b)).length;
+function backupDue() {
+  return ownCount() - (Number(readSetting(BACKUP_COUNT_KEY)) || 0) >= 5;
+}
+
+function backUp() {
   const backup = { app: 'steep-notes', version: 1, exportedAt: new Date().toISOString(), hemisphere, tastings: book };
   const blob = new Blob([JSON.stringify(backup)], { type: 'application/json' });
   const link = document.createElement('a');
@@ -1897,9 +1990,13 @@ $('backupBtn').onclick = () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   writeSetting(BACKUP_KEY, today());
+  writeSetting(BACKUP_COUNT_KEY, String(ownCount()));
   renderBackupNote();
-  flash($('bookMsg'), 'Backup downloaded');
-};
+}
+$('backupBtn').onclick = () => { $('backupMenu').open = false; backUp(); flash($('bookMsg'), 'Backup downloaded'); };
+$('restoreLabel').addEventListener('click', () => { $('backupMenu').open = false; });
+document.addEventListener('click', (e) => { if (!e.target.closest('#backupMenu')) $('backupMenu').open = false; });
+$('backupMenu').addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('backupMenu').open = false; $('backupMenu').querySelector('summary').focus(); } });
 
 $('restoreInput').onchange = async (e) => {
   const file = e.target.files[0];
@@ -1940,10 +2037,48 @@ document.addEventListener('click', (e) => {
 });
 $('helpClose').onclick = () => $('helpDialog').close();
 $('helpDialog').addEventListener('click', (e) => { if (e.target === $('helpDialog')) $('helpDialog').close(); });
-$('intro').hidden = Boolean(readSetting(INTRO_KEY));
+// People who came through the welcome page already read where the notes live
+$('intro').hidden = Boolean(readSetting(INTRO_KEY) || readSetting('steepnotes.welcomeSeen'));
+
+// One notice at a time on top of the Log: storage nearly full > continue the last tasting > backup reminder
+let noticeHandlers = null;
+function setNotice(text, actionLabel, onAction, closeLabel, onClose) {
+  $('notice').hidden = !text;
+  if (!text) { noticeHandlers = null; return; }
+  $('noticeText').textContent = text;
+  $('noticeAction').textContent = actionLabel;
+  $('noticeClose').textContent = closeLabel;
+  noticeHandlers = { onAction, onClose };
+  $('intro').hidden = true;
+  measureBars();
+}
+$('noticeAction').onclick = () => { const h = noticeHandlers; setNotice(''); if (h && h.onAction) h.onAction(); };
+$('noticeClose').onclick = () => { const h = noticeHandlers; setNotice(''); if (h && h.onClose) h.onClose(); };
+
+function showNotice() {
+  const share = storageUsed() / STORAGE_LIMIT;
+  if (share >= 0.8) {
+    setNotice('Storage is ' + Math.round(share * 100) + '% full. Back up now, then remove photos you don’t need.',
+      'Back up', backUp, 'Later', null);
+    return true;
+  } else if (backupDue()) {
+    setNotice(ownCount() + ' tastings live only in this browser. Back them up to a file?',
+      'Back up', () => { backUp(); flash($('saveMsg'), 'Backup downloaded'); }, 'Later',
+      () => writeSetting(BACKUP_COUNT_KEY, String(ownCount())));
+    return true;
+  }
+  return false;
+}
 $('introClose').onclick = () => { writeSetting(INTRO_KEY, '1'); $('intro').hidden = true; };
 
 $('splitBtn').onclick = splitWithoutAI;
+// Photo reading needs the AI: while it's paused, say so before the camera opens
+$('notesPhotoLabel').addEventListener('click', (e) => {
+  if (!aiPaused) return;
+  e.preventDefault();
+  openCapture(false);
+  showMsg($('captureMsg'), 'Reading a photo needs the AI, which is paused right now. Type or dictate your notes instead.', true);
+});
 
 
 /* ===========================================================
@@ -1953,14 +2088,28 @@ $('splitBtn').onclick = splitWithoutAI;
    =========================================================== */
 
 applyCurrentSeason();
+renderAIPaused();
 // The last tasting comes back if it wasn't finished (a draft, or saved but not through Finish),
-// e.g. after the phone closed the tab mid-tasting
+// e.g. after the phone closed the tab mid-tasting. After a longer break (REOPEN_HOURS) a new
+// tasting starts instead, and a notice offers to continue the last one: typing a new tea into
+// yesterday's tasting would rename it.
 const lastId = readSetting(LAST_KEY);
 const lastSaved = lastId && book.find((b) => b.id === lastId);
-if (lastId && (drafts[lastId] || lastSaved)) {
-  openTasting(lastSaved || drafts[lastId].data, Boolean(lastSaved));
+const lastTasting = lastId && (lastSaved || (drafts[lastId] && drafts[lastId].data));
+const lastAt = Number(readSetting(LAST_AT_KEY)) || 0;
+if (lastTasting && Date.now() - lastAt < REOPEN_HOURS * 3600 * 1000) {
+  openTasting(lastTasting, Boolean(lastSaved), true);
 } else {
   openTasting(blankTasting(), false);
+  if (lastTasting) {
+    const name = lastTasting.tea && lastTasting.tea.trim();
+    const when = lastAt ? relativeDay(new Date(lastAt - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)) : '';
+    setNotice((name ? 'Continue ' + name : 'Continue your unnamed tasting') + (when ? ' from ' + when : '') + '? This is a new tasting.',
+      'Continue', () => { openTasting(lastTasting, Boolean(lastSaved), true); measureBars(); },
+      'No', () => writeSetting(LAST_KEY, ''));
+  } else {
+    showNotice();
+  }
 }
 // Coming from the welcome page's "Notebook" link
 if (location.hash === '#notebook') showScreen('book');

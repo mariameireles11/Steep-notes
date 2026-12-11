@@ -627,3 +627,43 @@ pre {
 .finish .notes-field input { flex: 1; }
 .finish-actions { align-items: center; flex-wrap: wrap; margin-top: 8px; }
 .finish-actions .spacer { flex: 1; }
+
+/* =========================================================
+   CSS 10 · RE-EVALUATION FIXES (Dec 2026)
+   ========================================================= */
+
+/* Notice on top of the Log ("Continue Dong Ding?", storage, backup reminder) */
+.notice { border-color: var(--action); }
+.notice-actions { display: flex; gap: 6px; }
+
+/* No more "(required)" on Tea: the field error is gone too */
+
+/* The previous steep stays readable when folded: its whole note wraps */
+.inf-summary.prev { align-items: flex-start; }
+.inf-summary.prev .snippet { white-space: normal; overflow: visible; color: var(--ink); }
+
+/* Delete hidden behind ⋯ while a tasting is in progress */
+#deleteArea .more { color: var(--soft); }
+
+/* "AI paused" */
+.ai-tag.paused { background: var(--line); color: var(--soft); }
+
+/* Notebook: Back up, Restore and Download all in one menu */
+.pop-menu { position: relative; border: 0; padding: 0; margin: 0; background: none; }
+.pop-menu > summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; }
+.pop-menu > summary::-webkit-details-marker { display: none; }
+.pop-menu .pop {
+  position: absolute; left: 0; top: calc(100% + 6px); z-index: 4; min-width: 240px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 6px;
+  box-shadow: 0 8px 24px rgba(42, 38, 32, .14);
+}
+.pop-menu .pop button, .pop-menu .pop label {
+  display: flex; align-items: center; width: 100%; min-height: 44px; margin: 0; border: 0; background: none;
+  border-radius: 8px; padding: 8px 10px; font: 600 15px var(--font-text); color: var(--ink); cursor: pointer; text-align: left;
+}
+.pop-menu .pop button:hover, .pop-menu .pop label:hover { background: var(--panel); }
+.toolbar a.link { min-height: 44px; display: inline-flex; align-items: center; padding: 0 6px; font-size: 15px; }
+
+/* Help: contents at the top */
+.help-toc { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 4px 0 8px; font-size: 14px; }
+.help-toc .link { min-height: 36px; }
