@@ -9,7 +9,7 @@
    a free general-purpose chatbot:
      "read"   photo of paper notes  → plain text
      "notes"  rough text            → notes per infusion (JSON)
-     "draft"  a tasting             → blog post or Instagram caption (Markdown)
+     "draft"  a tasting             → blog post, Instagram caption or Notion page (Markdown)
    =========================================================== */
 
 const MODEL = 'gpt-5.4-mini';
@@ -146,7 +146,12 @@ async function makeNotes(text) {
 async function makeDraft(tasting, kind) {
   const isCaption = kind === 'caption';
   const markdown = await askOpenAI({
-    instructions: isCaption
+    instructions: kind === 'notion'
+      ? 'You turn a tea tasting into a Notion page in Markdown. Keep it factual and compact: a # title with the tea name, ' +
+        'a bullet list of properties (Vendor, Date, Rating, Brewing, Steeps), the takeaway as a > quote, then "## Steep by steep" ' +
+        'as a Markdown table with columns Steep | Time | Cup | Notes, cleaning up the notes into short phrases. ' +
+        'Use only what is in the notes, never invent flavours. Write in the language the notes are written in.'
+      : isCaption
       ? 'You write Instagram captions for a tea taster. Warm, precise, first person, no clichés, ' +
         'no emojis unless the notes use them. Under 120 words, then a line of 3 to 6 relevant hashtags. ' +
         'Use only what is in the notes. Write in the language the notes are written in.'

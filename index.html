@@ -197,8 +197,9 @@
         <!-- Share, Copy and Download also save the tasting in your notebook -->
         <div class="draft-tools">
           <div class="seg format-switch" role="group" aria-label="Format">
-            <button data-format="post" aria-pressed="true">Post</button>
-            <button data-format="caption" aria-pressed="false">Caption</button>
+            <button data-format="caption" aria-pressed="false">Instagram</button>
+            <button data-format="post" aria-pressed="true">Blog · Substack</button>
+            <button data-format="notion" aria-pressed="false">Notion</button>
           </div>
           <span class="spacer"></span>
           <!-- Phone share sheet (text + photo). Hidden where the browser can't share; then Copy is the main button. -->
@@ -384,7 +385,7 @@
     </div>
 
     <div class="fb-actions finish-actions">
-      <button class="btn ghost" type="button" id="finishLater">Keep tasting</button>
+      <button class="btn ghost" type="button" id="finishLater">Finish later</button>
       <span class="spacer"></span>
       <button class="btn" type="button" id="finishSave">Save</button>
       <button class="btn primary" type="button" id="finishShare">Save &amp; share</button>
@@ -407,13 +408,13 @@
     <p>Only in this browser, on this device. Nothing is sent to a server when you save. Clearing the browser's data, using a private window, or changing phone or browser loses them.</p>
     <p><b>Back up</b> from the Notebook (Backup menu) now and then. It downloads one file with all your tastings and photos. <b>Restore</b> reads that file back, on this device or a new one. Steep Notes reminds you every 5 tastings.</p>
     <h3 id="helpLog">Logging a tasting</h3>
-    <p>Name the tea (your recent teas are one tap away), then steep. Tap the mic on a card to dictate that infusion's notes while you taste. <b>Next steep</b> adds the next infusion and starts its timer in one tap. Earlier infusions fold into one line; tap one to open it.</p>
+    <p>Name the tea (your recent teas are one tap away), then steep. Tap the mic on a card to dictate that infusion's notes while you taste. You see the words as they're heard; afterwards the note is highlighted so you can check it, and <b>Fix words</b> selects what was just dictated so you can type over it. <b>Next steep</b> adds the next infusion and starts its timer in one tap. Earlier infusions fold into one line; tap one to open it.</p>
     <p>The timer counts down to the seconds in the field, or to the grey suggestion: the same steep the last time you logged this tea, otherwise the last steep plus 10 s. Then it vibrates and beeps. Stop it when you pour, and it fills in the real time. With no target it simply counts up. The screen stays on while it runs.</p>
-    <p>Once the tea has a name, the tasting saves itself in your notebook as you go. Without a name it's kept as a draft. When you've finished the tea, tap <b>Finish</b> to add a rating, a takeaway and a photo, then save or share. Come back within a few hours and the same tasting is still open; after a longer break the app starts a new one and offers to continue the last. Changed an old tasting by mistake? <b>Undo changes</b> puts it back as it was when you first opened it today. <b>Done</b> closes an old tasting and goes back to the Notebook.</p>
+    <p>Once the tea has a name, the tasting saves itself in your notebook as you go. Without a name it's kept as a draft. When you've finished the tea, tap <b>Finish</b> to add a rating, a takeaway and a photo, then save or share. Not done yet? Tap <b>Finish later</b> (or just close the app): the tasting waits in the Notebook under <b>To finish</b>, for as long as you like. Come back within a few hours and it's still open; after a longer break the app starts a new one and offers to continue the last. Changed an old tasting by mistake? <b>Undo changes</b> puts it back as it was when you first opened it today. <b>Done</b> closes an old tasting and goes back to the Notebook.</p>
     <h3 id="helpAi">Quick capture and AI</h3>
     <p>For several infusions at once: dictate, type or photograph rough notes, and Steep Notes turns them into one note per infusion, added after the ones you already have. That step, the photo reading and "Write with AI" send your text or photo to an AI service (OpenAI). Dictation runs in your browser. If the AI isn't available, the notes are split by line instead (a new line, or "first", "second"…, starts an infusion), and the AI buttons say "paused" until you close the tab.</p>
     <h3 id="helpShare">Share</h3>
-    <p>Turns the tasting into a blog post or an Instagram caption. <b>Share…</b> opens your phone's share sheet with the text and the photo (the text is also copied, since some apps, like Instagram, only take the photo). Copy and Download work everywhere. Sharing also saves the tasting.</p>
+    <p>Turns the tasting into an <b>Instagram</b> caption, a <b>Blog · Substack</b> post (Copy keeps headings and bold when you paste) or a <b>Notion</b> page (Markdown with a table of steeps, which Notion turns into blocks). The app remembers the one you used last. <b>Share…</b> opens your phone's share sheet with the text and the photo (the text is also copied, since some apps, like Instagram, only take the photo). Copy and Download work everywhere. Sharing also saves the tasting.</p>
     <h3 id="helpSeasons">Seasons</h3>
     <p>Each tasting gets a season from its date and your hemisphere, with a traditional Japanese colour. Change the hemisphere in the Notebook.</p>
     <p><a href="welcome.html">About Steep Notes</a>: what it is and who it's for, in one page.</p>
