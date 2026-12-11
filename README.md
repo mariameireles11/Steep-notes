@@ -47,7 +47,7 @@ Sem as variáveis, a app funciona na mesma; só a IA e o feedback falham.
 ## Testes e próximos passos
 
 - **Feito:** duas avaliações heurísticas (Nielsen) a 11 de dezembro, com média de 3,0 e depois 3,8, e uma análise de fricção e de abandono do fluxo; as correções entraram nos PRs #5 a #11.
-- **Com pessoas reais:** testei com 3 amigas que gostam de chá, uma delas publica sobre chá e comida. Depois dessas conversas acrescentei a página inicial (`/welcome`) e o guia ("How it works"). Ainda não há métricas de uso.
+- **Com pessoas reais:** testei com 3 pessoas amigas que gostam de chá, uma das quais publica sobre chá e comida. Depois dessas conversas acrescentei a página inicial (`/welcome`) e o guia ("How it works"). Ainda não há métricas de uso.
 - **A seguir:** observar 2 ou 3 colegas a usar a app, testar a partilha num Android e carregar crédito na OpenAI para a IA voltar a funcionar em produção.
 
 ## Autor
