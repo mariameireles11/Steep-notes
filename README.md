@@ -6,7 +6,7 @@ Caderno de provas de chá para o telemóvel. Quem prova chá dita uma nota por i
 
 ## Pitch e motion
 
-- Pitch (30 s): [link]
+- Pitch (30 s): https://steep-notes.netlify.app/docs/pitch-30s.mp4
 - Motion da app: https://steep-notes.netlify.app/video.html
 
 ## O problema
