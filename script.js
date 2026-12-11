@@ -449,48 +449,103 @@ let captureResult = null;   // the last result, waiting for "Use these notes"
 // Voice: uses the browser's own dictation (Web Speech API).
 // It runs in the browser, needs no key and costs nothing.
 // Works in Chrome, Edge and Safari; not in Firefox.
+// One dictation at a time. It writes either into the Quick capture box
+// (target 'capture') or straight into one infusion's notes (target = its index).
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-let recognizer = null;
+let dictation = null;      // { recognizer, target }
+let dictationMsg = null;   // { target, text, error }: the message under the mic that was used
 
-function captureVoice() {
-  const button = $('voiceBtn');
-  if (!SpeechRecognition) {
-    showMsg($('captureMsg'), 'Dictation is not available in this browser. Try Chrome or Safari, or type your notes.', true);
+const MIC_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+
+// Shows a dictation message where it belongs: in the capture box, or under the infusion
+function dictationNote(target, text, isError = false) {
+  if (target === 'capture') { showMsg($('captureMsg'), text, isError); return; }
+  dictationMsg = text ? { target, text, error: isError } : null;
+  const el = $('infMsg' + target);
+  if (el) showMsg(el, text, isError);
+}
+
+// Keeps every mic button in step with the dictation state (without redrawing the cards)
+function updateMicButtons() {
+  const voice = $('voiceBtn');
+  const onCapture = Boolean(dictation && dictation.target === 'capture');
+  voice.setAttribute('aria-pressed', onCapture);
+  voice.setAttribute('aria-label', onCapture ? 'Stop dictation' : 'Dictate rough notes');
+  document.querySelectorAll('[data-mic]').forEach((b) => {
+    const i = Number(b.dataset.mic);
+    const on = Boolean(dictation && dictation.target === i);
+    b.setAttribute('aria-pressed', on);
+    b.setAttribute('aria-label', on ? 'Stop dictation' : 'Dictate notes for the ' + ordinal(i + 1) + ' infusion');
+  });
+}
+
+function stopDictation() {
+  if (dictation) dictation.recognizer.stop();
+}
+
+// Adds one piece of dictated text to the right place
+function addDictated(target, text, newSession) {
+  if (target === 'capture') {
+    const box = $('captureText');
+    const before = box.value.replace(/\s+$/, '');
+    // Each dictation session starts on a new line, so "Split" can tell infusions apart
+    box.value = before ? before + (newSession ? '\n' : ' ') + text : text;
     return;
   }
-  if (recognizer) { recognizer.stop(); return; }   // second tap = stop
+  const inf = current.infusions[target];
+  if (!inf) return;
+  const before = inf.notes.replace(/\s+$/, '');
+  const piece = before ? text : text.charAt(0).toUpperCase() + text.slice(1);
+  // Dictated phrases arrive without punctuation: join them with a comma
+  inf.notes = before ? before + (/[.,;:!?]$/.test(before) ? ' ' : ', ') + piece : piece;
+  const area = $('notes' + target);
+  if (area) area.value = inf.notes;
+  renderMarkdown();
+}
 
-  recognizer = new SpeechRecognition();
+function startDictation(target) {
+  if (!SpeechRecognition) {
+    dictationNote(target, 'Dictation is not available in this browser. Try Chrome or Safari, or type your notes.', true);
+    return;
+  }
+  const same = dictation && dictation.target === target;
+  stopDictation();          // second tap = stop; a tap on another mic moves the dictation there
+  if (same) return;
+
+  const recognizer = new SpeechRecognition();
   recognizer.lang = navigator.language || 'en-GB';
   recognizer.continuous = true;
   recognizer.interimResults = false;
-  const before = $('captureText').value.trim();
-  let heard = '';
+  let heard = false;
+  let failed = false;
 
   recognizer.onresult = (e) => {
     for (let i = e.resultIndex; i < e.results.length; i++) {
-      if (e.results[i].isFinal) heard += e.results[i][0].transcript.trim() + ' ';
+      if (!e.results[i].isFinal) continue;
+      const text = e.results[i][0].transcript.trim();
+      if (text) { addDictated(target, text, !heard); heard = true; }
     }
-    $('captureText').value = (before ? before + '\n' : '') + heard.trim();
   };
   recognizer.onerror = (e) => {
+    failed = true;
     const why = e.error === 'not-allowed' || e.error === 'service-not-allowed'
       ? 'Microphone access was refused. Allow it in the browser settings, or type your notes.'
       : e.error === 'no-speech' ? 'No speech heard. Try again closer to the microphone.'
       : 'Dictation stopped (' + e.error + '). Try again, or type your notes.';
-    showMsg($('captureMsg'), why, true);
+    dictationNote(target, why, true);
   };
   recognizer.onend = () => {
-    recognizer = null;
-    button.textContent = 'Dictate';
-    button.setAttribute('aria-pressed', 'false');
-    if (!$('captureMsg').classList.contains('error')) showMsg($('captureMsg'), heard ? 'Got it. Check the text, then make infusion notes.' : '');
+    if (dictation && dictation.recognizer === recognizer) dictation = null;
+    updateMicButtons();
+    if (failed) return;
+    if (target === 'capture') dictationNote(target, heard ? 'Got it. Check the text, then make infusion notes.' : '');
+    else dictationNote(target, '');
   };
 
+  dictation = { recognizer, target };
   recognizer.start();
-  button.textContent = 'Stop';
-  button.setAttribute('aria-pressed', 'true');
-  showMsg($('captureMsg'), 'Listening… tap Stop when you are done.');
+  updateMicButtons();
+  dictationNote(target, target === 'capture' ? 'Listening… tap the mic again when you are done.' : 'Listening… tap the mic again to stop.');
 }
 
 // Shrinks a photo to max 1600px JPEG, so it uploads fast and fits the function's limit
@@ -516,6 +571,7 @@ function shrinkPhoto(file, maxSize = 1600) {
 // so you can fix anything it misread before making infusion notes
 async function capturePhoto(file) {
   if (!file) return;
+  openCapture(false);
   const label = $('notesPhotoLabel');
   label.classList.add('busy');
   label.setAttribute('aria-disabled', 'true');
@@ -561,7 +617,13 @@ async function makeInfusionNotes() {
     renderCaptureResult();
   } catch (error) {
     if (error.code === 'cancelled') { showMsg($('captureMsg'), 'Cancelled.'); return; }
-    // The AI can't help now: offer the same result without it
+    // The AI can't answer at all (no credit, no key, opened as a file): don't make
+    // people fail first, split the text without AI straight away
+    if (error.code === 'unavailable') {
+      splitWithoutAI("AI isn't available right now, so your notes were split by line. Check them.");
+      return;
+    }
+    // Busy or failed: retrying may work, so keep the text and offer both ways
     showMsg($('captureMsg'), error.message + ' Your text is still here.', true);
     $('captureFallback').hidden = false;
   } finally {
@@ -598,7 +660,7 @@ function splitLocally(text) {
   }).filter((inf) => inf.notes);
 }
 
-function splitWithoutAI() {
+function splitWithoutAI(message = 'Split without AI. Check the result.') {
   const text = $('captureText').value.trim();
   if (!text) { showMsg($('captureMsg'), 'Dictate or type something first.', true); return; }
   const infusions = splitLocally(text);
@@ -606,25 +668,53 @@ function splitWithoutAI() {
   let seen = false;
   infusions.forEach((inf) => { if (inf.best && seen) inf.best = false; if (inf.best) seen = true; });
   $('captureFallback').hidden = true;
-  showMsg($('captureMsg'), 'Split without AI. Check the result.');
+  showMsg($('captureMsg'), message);
   captureResult = infusions;
   renderCaptureResult();
+}
+
+// Infusions that already have something in them (empty cards at the end don't count)
+function filledInfusions() {
+  const list = current.infusions.slice();
+  while (list.length && !list[list.length - 1].notes.trim() && !list[list.length - 1].seconds && !list[list.length - 1].best) list.pop();
+  return list;
 }
 
 function renderCaptureResult() {
   const box = $('captureResult');
   box.hidden = !captureResult;
   if (!captureResult) return;
+  const kept = filledInfusions().length;
+  const n = captureResult.length;
+  const plural = n > 1 ? 's' : '';
+  // With notes already in the cards, the result is added after them (tastings happen one infusion at a time)
+  const actions = kept
+    ? `<button class="btn small primary" id="captureAdd">Add as ${ordinal(kept + 1)}${n > 1 ? '–' + ordinal(kept + n) : ''} infusion${plural}</button>
+       <button class="btn small ghost" id="captureUse">Replace all</button>
+       <button class="btn small ghost" id="captureDiscard">Discard</button>`
+    : `<button class="btn small primary" id="captureUse">Use these notes</button>
+       <button class="btn small ghost" id="captureDiscard">Discard</button>`;
+  const why = kept
+    ? `Adds after your ${kept} infusion${kept > 1 ? 's' : ''}. "Replace all" swaps them out (you can undo it).`
+    : 'This fills the infusions below. You can edit everything after.';
   box.innerHTML = `
     <b>Notes per infusion</b>
-    <ol>${captureResult.map((inf) =>
+    <ol start="${kept ? kept + 1 : 1}">${captureResult.map((inf) =>
       `<li>${escapeHtml(inf.notes)}${inf.seconds ? ` <span class="muted">(${escapeHtml(inf.seconds)} s)</span>` : ''}${inf.best ? ' <span class="muted">· Best</span>' : ''}</li>`
     ).join('')}</ol>
-    <div class="capture-actions">
-      <button class="btn small primary" id="captureUse">Use these notes</button>
-      <button class="btn small ghost" id="captureDiscard">Discard</button>
-    </div>
-    <p class="why">This replaces the infusions below. You can undo it, and edit everything after.</p>`;
+    <div class="capture-actions">${actions}</div>
+    <p class="why">${why}</p>`;
+}
+
+// Opens the text part of Quick capture (Type, Dictate and Photo all do this)
+function openCapture(focusText) {
+  $('captureMore').hidden = false;
+  $('typeBtn').setAttribute('aria-expanded', 'true');
+  if (focusText) $('captureText').focus();
+}
+function closeCapture() {
+  $('captureMore').hidden = true;
+  $('typeBtn').setAttribute('aria-expanded', 'false');
 }
 
 
@@ -668,6 +758,7 @@ function keepDraft() {
 
 // Opens a tasting in the form (a saved one, a draft, or a new blank one)
 function openTasting(tasting, editing) {
+  stopTimer();
   const draft = drafts[tasting.id];
   if (draft) {                       // unsaved changes waiting: bring them back
     current = copyOf(draft.data);
@@ -724,8 +815,11 @@ function renderLog() {
   $('fTemp').value = current.temp;
   $('brewBox').open = Boolean(current.grams || current.ml || current.temp);
 
-  $('captureBox').open = !isEditing;   // open for a new tasting, folded when editing
+  stopDictation();
+  dictationMsg = null;
+  if ($('captureText').value.trim()) openCapture(false); else closeCapture();
   captureResult = null;
+  foldAllButLast();
   renderCaptureResult();
   showMsg($('captureMsg'), '');
   showMsg($('aiDraftMsg'), '');
@@ -760,30 +854,75 @@ function cupSvg(colorIndex, i) {
     </svg>${ordinal(i + 1)}</div>`;
 }
 
+// Cups at the top: one per infusion. Tapping one opens that infusion
+// (keyboard and screen reader users get the same from the folded summaries).
 function renderCups() {
-  $('cups').innerHTML = current.infusions.map((inf, i) => cupSvg(inf.color, i)).join('');
+  $('cups').innerHTML = current.infusions.map((inf, i) =>
+    cupSvg(inf.color, i).replace('<div class="cup">', `<div class="cup" data-cup="${i}">`)).join('');
 }
 
-// One card per infusion: seconds, Best, ⋯ menu, labelled notes, cup colour as a radio group
+/* Folding: earlier infusions shrink to a one-line summary, so the page doesn't
+   grow by a full card each time and the infusion you're tasting stays in view.
+   Which cards are open is screen state only, never saved. */
+let openInfusions = new Set([0]);
+
+function foldAllButLast() {
+  openInfusions = new Set([current.infusions.length - 1]);
+}
+
+function isOpen(i) {
+  return current.infusions.length === 1 || openInfusions.has(i) || Boolean(steepTimer && steepTimer.i === i);
+}
+
+// Suggested steep time: the previous infusion's seconds plus 10 (shown in grey, used as the timer's target)
+function suggestedSeconds(i) {
+  const prev = current.infusions[i - 1];
+  return prev && Number(prev.seconds) ? String(Number(prev.seconds) + 10) : '';
+}
+
+function infusionSummary(inf, i) {
+  const snippet = inf.notes.trim().replace(/\s+/g, ' ');
+  return `
+    <div class="infusion folded">
+      <button class="inf-summary" type="button" data-open="${i}" aria-expanded="false">
+        <b>${ordinal(i + 1)}</b>
+        <span class="dot" style="background:${LIQUOR[inf.color][1]}" aria-hidden="true"></span>
+        <span class="visually-hidden">${LIQUOR[inf.color][0]},</span>
+        ${inf.seconds ? `<span class="muted">${escapeHtml(inf.seconds)} s</span>` : ''}
+        ${inf.best ? '<span class="best-mark">★ Best</span>' : ''}
+        <span class="snippet">${snippet ? escapeHtml(snippet) : '<span class="muted">No notes yet</span>'}</span>
+        <span class="chev" aria-hidden="true">›</span>
+      </button>
+    </div>`;
+}
+
+// One card per infusion: seconds, timer, Best, ⋯ menu, notes with a mic, cup colour as a radio group
 function renderInfusions() {
-  $('infusions').innerHTML = current.infusions.map((inf, i) => `
+  const many = current.infusions.length > 1;
+  $('infusions').innerHTML = current.infusions.map((inf, i) => !isOpen(i) ? infusionSummary(inf, i) : `
     <div class="infusion">
       <div class="infusion-head">
-        <b id="infTitle${i}">${ordinal(i + 1)} infusion</b>
+        ${many
+          ? `<button class="inf-title" type="button" data-fold="${i}" aria-expanded="true" id="infTitle${i}"><span class="chev" aria-hidden="true">›</span>${ordinal(i + 1)} infusion</button>`
+          : `<b id="infTitle${i}">${ordinal(i + 1)} infusion</b>`}
         <span class="infusion-tools">
           <span class="seconds-field">
-            <input class="seconds" type="text" inputmode="numeric" placeholder="sec" aria-label="${ordinal(i + 1)} infusion, steep time in seconds"
+            <input class="seconds" type="text" inputmode="numeric" placeholder="${suggestedSeconds(i) || 'sec'}" aria-label="${ordinal(i + 1)} infusion, steep time in seconds${suggestedSeconds(i) ? ' (suggested ' + suggestedSeconds(i) + ')' : ''}"
                    data-seconds="${i}" value="${escapeHtml(inf.seconds)}"><span aria-hidden="true">s</span>
           </span>
           ${timerButton(i)}
           <button class="best" data-best="${i}" aria-pressed="${inf.best}" aria-label="Best infusion">${inf.best ? '★' : '☆'} Best</button>
-          ${current.infusions.length > 1 ? `
+          ${many ? `
           <button class="more" data-more="${i}" aria-haspopup="true" aria-expanded="false" aria-label="More for ${ordinal(i + 1)} infusion">⋯</button>
           <span class="menu" id="menu${i}" hidden><button data-remove="${i}">Remove infusion</button></span>` : ''}
         </span>
       </div>
       <label for="notes${i}">Notes</label>
-      <textarea id="notes${i}" data-notes="${i}" placeholder="Dry leaf · aroma · colour · taste · finish">${escapeHtml(inf.notes)}</textarea>
+      <div class="notes-field">
+        <textarea id="notes${i}" data-notes="${i}" placeholder="${i === 0 ? 'Dry leaf · aroma · colour · taste · finish' : 'Aroma · colour · taste · finish'}">${escapeHtml(inf.notes)}</textarea>
+        ${SpeechRecognition ? `<button class="icon-btn mic" type="button" data-mic="${i}" aria-pressed="false" title="Dictate">${MIC_SVG}</button>` : ''}
+      </div>
+      <p class="note inf-msg${dictationMsg && dictationMsg.target === i && dictationMsg.error ? ' error' : ''}" id="infMsg${i}" role="status" aria-live="polite">${dictationMsg && dictationMsg.target === i ? escapeHtml(dictationMsg.text) : ''}</p>
       <span class="label" id="cupLabel${i}">Cup colour: <span class="chosen">${LIQUOR[inf.color][0]}</span></span>
       <div class="swatches" role="radiogroup" aria-labelledby="cupLabel${i}">
         ${LIQUOR.map(([label, color], j) =>
@@ -793,19 +932,28 @@ function renderInfusions() {
       </div>
     </div>`).join('');
   renderCups();
+  updateMicButtons();
 }
 
-/* Steep timer: tap to start, tap again to stop and fill the seconds.
-   One timer at a time. */
-let steepTimer = null;   // { i, start, tick }
+/* Steep timer. With a target (the seconds in the field, or the grey suggestion)
+   it counts down, then vibrates, beeps and counts the extra time; with no target
+   it counts up. Tap again to stop: the real steep time fills the seconds.
+   One timer at a time. The screen is kept awake while it runs, so it doesn't
+   lock mid-steep. */
+let steepTimer = null;   // { i, start, target, tick, alerted }
 
 function timerButton(i) {
   const running = steepTimer && steepTimer.i === i;
-  const label = running ? formatTimer(Date.now() - steepTimer.start) : '';
-  return `<button class="timer${running ? ' running' : ''}" data-timer="${i}" aria-pressed="${Boolean(running)}"
-            aria-label="${running ? 'Stop timer and fill the seconds' : 'Start steep timer for the ' + ordinal(i + 1) + ' infusion'}">
-    ${running ? `<span class="timer-time">${label}</span>` : `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 9v4l2.5 2M9.5 2.5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`}
-  </button>`;
+  if (!running) {
+    const target = Number(current.infusions[i].seconds) || Number(suggestedSeconds(i));
+    return `<button class="timer" data-timer="${i}" aria-pressed="false"
+              aria-label="Start steep timer for the ${ordinal(i + 1)} infusion${target ? ', ' + target + ' seconds' : ''}">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 9v4l2.5 2M9.5 2.5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>`;
+  }
+  const { text, due } = timerDisplay();
+  return `<button class="timer running${due ? ' due' : ''}" data-timer="${i}" aria-pressed="true"
+            aria-label="Stop timer and fill the seconds"><span class="timer-time">${text}</span></button>`;
 }
 
 function formatTimer(ms) {
@@ -813,23 +961,93 @@ function formatTimer(ms) {
   return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
 }
 
-function toggleTimer(i) {
-  if (steepTimer) {
-    const { i: was, start, tick } = steepTimer;
-    clearInterval(tick);
-    steepTimer = null;
-    if (was === i) {                                        // stop: fill the seconds
-      if (current.infusions[i]) current.infusions[i].seconds = String(Math.max(1, Math.round((Date.now() - start) / 1000)));
-      renderInfusions();
-      renderMarkdown();
-      document.querySelector(`[data-timer="${i}"]`)?.focus();
-      return;
+// What the running timer shows: "0:25" counting down, then "+0:03" once it's time to pour
+function timerDisplay() {
+  const elapsed = Date.now() - steepTimer.start;
+  if (!steepTimer.target) return { text: formatTimer(elapsed), due: false };
+  const left = steepTimer.target * 1000 - elapsed;
+  return left > 0 ? { text: formatTimer(left + 999), due: false } : { text: '+' + formatTimer(-left), due: true };
+}
+
+// Keep the screen on while steeping (Wake Lock; where the browser doesn't have it, nothing happens)
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && !wakeLock && 'wakeLock' in navigator) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } else if (!on && wakeLock) {
+      await wakeLock.release();
+      wakeLock = null;
     }
+  } catch (e) { wakeLock = null; /* refused (battery saver, hidden tab): the timer still works */ }
+}
+// The browser drops the lock when the tab is hidden; take it again on return
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && steepTimer) keepAwake(true);
+});
+
+// "Time to pour": vibration where the phone has it, and two soft beeps
+let audio = null;
+function pourAlert(i) {
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  try {
+    if (audio) {
+      [0, 0.25].forEach((delay) => {
+        const t = audio.currentTime + delay;
+        const osc = audio.createOscillator();
+        const gain = audio.createGain();
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.15, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+        osc.connect(gain).connect(audio.destination);
+        osc.start(t);
+        osc.stop(t + 0.2);
+      });
+    }
+  } catch (e) { /* no sound: the vibration and the screen still say it */ }
+  $('timerLive').textContent = 'Time to pour the ' + ordinal(i + 1) + ' infusion.';
+}
+
+function stopTimer() {
+  if (!steepTimer) return null;
+  clearInterval(steepTimer.tick);
+  const stopped = steepTimer;
+  steepTimer = null;
+  keepAwake(false);
+  $('timerLive').textContent = '';
+  return stopped;
+}
+
+function toggleTimer(i) {
+  const stopped = stopTimer();
+  if (stopped && stopped.i === i) {                        // stop: fill the real steep time
+    if (current.infusions[i]) current.infusions[i].seconds = String(Math.max(1, Math.round((Date.now() - stopped.start) / 1000)));
+    renderInfusions();
+    renderMarkdown();
+    document.querySelector(`[data-timer="${i}"]`)?.focus();
+    return;
   }
-  steepTimer = { i, start: Date.now(), tick: setInterval(() => {
-    const el = document.querySelector(`[data-timer="${i}"] .timer-time`);
-    if (el && steepTimer) el.textContent = formatTimer(Date.now() - steepTimer.start);
+  // Sound needs a tap to be allowed, so prepare it now
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+  } catch (e) { audio = null; }
+  const target = Number(current.infusions[i].seconds) || Number(suggestedSeconds(i)) || 0;
+  steepTimer = { i, start: Date.now(), target, alerted: false, tick: setInterval(() => {
+    if (!steepTimer) return;
+    const { text, due } = timerDisplay();
+    const button = document.querySelector(`[data-timer="${steepTimer.i}"]`);
+    if (button) {
+      const el = button.querySelector('.timer-time');
+      if (el) el.textContent = text;
+      button.classList.toggle('due', due);
+    }
+    if (due && !steepTimer.alerted) { steepTimer.alerted = true; pourAlert(steepTimer.i); }
   }, 250) };
+  keepAwake(true);
+  openInfusions.add(i);
   renderInfusions();
   document.querySelector(`[data-timer="${i}"]`)?.focus();
 }
@@ -1101,7 +1319,21 @@ $('infusions').addEventListener('click', (e) => {
   const button = e.target.closest('button');
   if (!button) return;
 
-  if (button.dataset.timer !== undefined) {
+  if (button.dataset.open !== undefined) {                 // open a folded infusion
+    const i = Number(button.dataset.open);
+    openInfusions.add(i);
+    renderInfusions();
+    document.querySelector(`[data-fold="${i}"]`)?.focus();
+  } else if (button.dataset.fold !== undefined) {          // fold an open one
+    const i = Number(button.dataset.fold);
+    if (steepTimer && steepTimer.i === i) return;            // keep the running timer in view
+    if (dictation && dictation.target === i) stopDictation();
+    openInfusions.delete(i);
+    renderInfusions();
+    document.querySelector(`[data-open="${i}"]`)?.focus();
+  } else if (button.dataset.mic !== undefined) {
+    startDictation(Number(button.dataset.mic));
+  } else if (button.dataset.timer !== undefined) {
     toggleTimer(Number(button.dataset.timer));
   } else if (button.dataset.best !== undefined) {           // only one infusion can be "Best"
     const i = Number(button.dataset.best);
@@ -1120,9 +1352,11 @@ $('infusions').addEventListener('click', (e) => {
     if (open) menu.querySelector('button').focus();
   } else if (button.dataset.remove !== undefined) {   // remove, with Undo
     const i = Number(button.dataset.remove);
-    if (steepTimer) { clearInterval(steepTimer.tick); steepTimer = null; }
+    stopTimer();
+    stopDictation();
     const before = copyOf(current.infusions);
     current.infusions.splice(i, 1);
+    foldAllButLast();
     renderInfusions();
     renderMarkdown();
     showToast('Removed the ' + ordinal(i + 1) + ' infusion', () => {
@@ -1158,9 +1392,13 @@ document.addEventListener('click', (e) => { if (!e.target.closest('.infusion-too
 $('addInfusion').onclick = () => {
   const last = current.infusions[current.infusions.length - 1];
   current.infusions.push({ notes: '', color: last ? last.color : 1, seconds: '', best: false });
+  foldAllButLast();
   renderInfusions();
   renderMarkdown();
-  $('notes' + (current.infusions.length - 1)).focus();
+  // Next step at the table is to pour and start the timer, so focus that (no keyboard popping up)
+  const timer = document.querySelector(`[data-timer="${current.infusions.length - 1}"]`);
+  timer.focus();
+  timer.closest('.infusion').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 };
 
 // Stars: tap the same star again to clear the rating
@@ -1208,21 +1446,45 @@ document.querySelectorAll('[data-format]').forEach((button) => {
 
 // Quick capture (Dictate is hidden where the browser can't do it)
 if (!SpeechRecognition) $('voiceBtn').hidden = true;
-$('voiceBtn').onclick = captureVoice;
+$('voiceBtn').onclick = () => { openCapture(false); startDictation('capture'); };
+$('typeBtn').onclick = () => {
+  if ($('captureMore').hidden) openCapture(true);
+  else if (!$('captureText').value.trim() && !captureResult) closeCapture();
+  else $('captureText').focus();
+};
+// Cups at the top: open that infusion and bring it into view
+$('cups').addEventListener('click', (e) => {
+  const cup = e.target.closest('[data-cup]');
+  if (!cup) return;
+  const i = Number(cup.dataset.cup);
+  openInfusions.add(i);
+  renderInfusions();
+  document.querySelector(`[data-timer="${i}"]`)?.closest('.infusion').scrollIntoView({ block: 'start', behavior: 'smooth' });
+});
 $('notesPhotoInput').onchange = (e) => { capturePhoto(e.target.files[0]); e.target.value = ''; };
 $('captureBtn').onclick = makeInfusionNotes;
 $('captureResult').onclick = (e) => {
-  if (e.target.id === 'captureUse') {                 // replace the infusions, with Undo
+  const add = e.target.id === 'captureAdd';
+  if (add || e.target.id === 'captureUse') {           // add after the filled infusions, or replace them (both with Undo)
     const before = copyOf(current.infusions);
     const count = captureResult.length;
-    current.infusions = captureResult;
+    const fresh = captureResult;
+    if (add) {
+      if (fresh.some((inf) => inf.best)) current.infusions.forEach((inf) => { inf.best = false; });
+      current.infusions = filledInfusions().concat(fresh);
+    } else {
+      current.infusions = fresh;
+    }
     captureResult = null;
     $('captureText').value = '';
     renderCaptureResult();
+    closeCapture();
+    foldAllButLast();
     renderInfusions();
     renderMarkdown();
-    showToast('Replaced with ' + count + ' infusion' + (count > 1 ? 's' : '') + ' from your notes', () => {
+    showToast((add ? 'Added ' : 'Replaced with ') + count + ' infusion' + (count > 1 ? 's' : '') + ' from your notes', () => {
       current.infusions = before;
+      foldAllButLast();
       renderInfusions();
       renderMarkdown();
     });
