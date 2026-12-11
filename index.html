@@ -83,6 +83,7 @@
         <p id="noticeText"></p>
         <span class="notice-actions">
           <button class="btn small" type="button" id="noticeAction"></button>
+          <button class="btn ghost small" type="button" id="noticeAction2" hidden></button>
           <button class="btn ghost small" type="button" id="noticeClose"></button>
         </span>
       </div>
@@ -150,26 +151,23 @@
           </div>
         </section>
 
-        <div class="two-cols">
-          <div><label for="fTea">Tea</label><input id="fTea" type="text" placeholder="e.g. Lishan oolong" autocomplete="off" list="teaList"></div>
-          <div><label for="fDate">Date</label><input id="fDate" type="date"></div>
-        </div>
-        <!-- Tea names from your notebook: suggestions while typing, and the last three as one-tap chips
-             (a chip also fills vendor and brewing, like "Taste again") -->
+        <div class="field"><label for="fTea">Tea</label><input id="fTea" type="text" placeholder="e.g. Lishan oolong" autocomplete="off" list="teaList"></div>
         <datalist id="teaList"></datalist>
         <div class="recent-teas" id="recentTeas" role="group" aria-label="Recent teas" hidden></div>
-
-        <div class="field">
-          <label for="fVendor">Vendor or origin <span class="muted">(optional)</span></label>
-          <input id="fVendor" type="text" placeholder="e.g. Taiwan, spring 2026">
-        </div>
-
-        <details id="brewBox">
-          <summary>Brewing <span class="muted">(optional)</span></summary>
-          <div class="three-cols">
-            <div><label for="fGrams">Leaf, g</label><input id="fGrams" type="text" inputmode="decimal" placeholder="5"></div>
-            <div><label for="fMl">Water, ml</label><input id="fMl" type="text" inputmode="numeric" placeholder="100"></div>
-            <div><label for="fTemp">Temp, °C</label><input id="fTemp" type="text" inputmode="numeric" placeholder="95"></div>
+        <!-- Date (today by default), vendor and brewing, folded so the first steep is in view; the summary shows what is inside -->
+        <details id="detailsBox" class="details-box">
+          <summary>Details <span class="muted" id="detailsSummary">Today · add vendor, brewing</span></summary>
+          <div class="field"><label for="fDate">Date</label><input id="fDate" type="date"></div>
+          <div class="field">
+            <label for="fVendor">Vendor or origin <span class="muted">(optional)</span></label>
+            <input id="fVendor" type="text" placeholder="e.g. Taiwan, spring 2026">
+          </div>
+          <div id="brewBox">
+            <div class="three-cols">
+              <div><label for="fGrams">Leaf, g</label><input id="fGrams" type="text" inputmode="decimal" placeholder="5"></div>
+              <div><label for="fMl">Water, ml</label><input id="fMl" type="text" inputmode="numeric" placeholder="100"></div>
+              <div><label for="fTemp">Temp, °C</label><input id="fTemp" type="text" inputmode="numeric" placeholder="95"></div>
+            </div>
           </div>
         </details>
 

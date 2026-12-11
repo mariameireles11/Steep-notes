@@ -236,7 +236,7 @@ function blankTasting() {
 
 let current = blankTasting();
 let isEditing = false;        // true when the form shows a tasting that's already saved
-let format = 'post';          // 'post' or 'caption'
+let format = readSetting('steepnotes.format') === 'caption' ? 'caption' : 'post';   // 'post' or 'caption', the last one used
 let confirmingDelete = false;
 
 
@@ -875,6 +875,7 @@ function openTasting(tasting, editing, resume = false) {
   isEditing = Boolean(saved) || (editing && !draft);
   openedSaved = Boolean(saved);
   resumed = resume;
+  finishedNow = false;
   savedJson = saved ? asJson(saved) : '';
   lastSavedAt = null;
   confirmingDelete = false;
@@ -900,8 +901,13 @@ function renderStatus() {
   msg.classList.toggle('dirty', draftOnly);
   $('logDot').hidden = !draftOnly;
   // Finish for a tasting in progress; Done for an old one opened from the Notebook
-  $('saveBtn').textContent = isOld() ? 'Done' : 'Finish';
-  $('saveBtn').setAttribute('aria-haspopup', isOld() ? 'false' : 'dialog');
+  $('saveBtn').textContent = finishedNow ? '+ New tasting' : isOld() ? 'Done' : 'Finish';
+  // Just finished: say where it went (its number in the notebook)
+  if (finishedNow && !msg.flashing && !statusError && !saveTimer) {
+    const n = book.filter((b) => !b.sample).findIndex((b) => b.id === current.id) + 1;
+    msg.textContent = 'Saved · No. ' + n + ' in your notebook';
+  }
+  $('saveBtn').setAttribute('aria-haspopup', isOld() || finishedNow ? 'false' : 'dialog');
   renderDeleteArea();
 }
 
@@ -913,6 +919,13 @@ function renderStatus() {
    =========================================================== */
 
 // The title is the tea's name once it's in the notebook, so it's clear which tasting is open
+function renderDetails() {
+  const when = current.date === today() ? 'Today' : niceDate(current.date);
+  const brew = [current.grams && current.grams + ' g', current.ml && current.ml + ' ml', current.temp && current.temp + ' °C'].filter(Boolean).join(', ');
+  const missing = [!current.vendor.trim() && 'vendor', !brew && 'brewing'].filter(Boolean);
+  $('detailsSummary').textContent = [when, current.vendor.trim(), brew, missing.length && 'add ' + missing.join(', ')].filter(Boolean).join(' · ');
+}
+let finishedNow = false;   // Finish was tapped in this visit: the bar offers "+ New tasting"
 function renderTitle() {
   $('logTitle').textContent = isEditing && current.tea.trim() ? current.tea.trim() : isEditing ? 'Untitled tea' : 'New tasting';
 }
@@ -930,9 +943,10 @@ function renderLog() {
   $('fGrams').value = current.grams;
   $('fMl').value = current.ml;
   $('fTemp').value = current.temp;
-  $('brewBox').open = Boolean(current.grams || current.ml || current.temp);
+  
 
   stopDictation();
+  renderDetails();
   dictationMsg = null;
   if ($('captureText').value.trim()) openCapture(false); else closeCapture();
   captureResult = null;
@@ -997,6 +1011,7 @@ function cupSvg(colorIndex, i) {
 // Cups at the top: one per infusion. Tapping one opens that infusion
 // (keyboard and screen reader users get the same from the folded summaries).
 function renderCups() {
+  $('cups').hidden = current.infusions.length < 2;   // one cup says nothing yet, and it pushes the first steep down
   $('cups').innerHTML = current.infusions.map((inf, i) =>
     cupSvg(inf.color, i).replace('<div class="cup">', `<div class="cup" data-cup="${i}">`)).join('');
 }
@@ -1485,6 +1500,7 @@ const fieldMap = { fTea: 'tea', fVendor: 'vendor', fDate: 'date', fTakeaway: 'ta
 Object.entries(fieldMap).forEach(([inputId, key]) => {
   $(inputId).addEventListener('input', (e) => {
     current[key] = e.target.value;
+    if (key === 'date' || key === 'vendor' || key === 'grams' || key === 'ml' || key === 'temp') renderDetails();
     if (key === 'tea' && !isEditing) renderTeaHelpers();
     if (key === 'date') renderTastingNo();
     renderMarkdown();
@@ -1652,10 +1668,12 @@ $('downloadPhotoBtn').onclick = () => {
   link.click();
 };
 
-// Post / Caption switch
+// Post / Caption switch (starts on the last one used)
+document.querySelectorAll('[data-format]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.format === format));
 document.querySelectorAll('[data-format]').forEach((button) => {
   button.onclick = () => {
     format = button.dataset.format;
+    writeSetting('steepnotes.format', format);
     document.querySelectorAll('[data-format]').forEach((b) => b.setAttribute('aria-pressed', b === button));
     renderMarkdown();
   };
@@ -1719,6 +1737,11 @@ $('templateBtn').onclick = () => {
 
 // Share, copy and download. Each one also saves the tasting (if there's anything in it),
 // so a shared tasting never stays a draft.
+// Share sends plain text: chat apps and Instagram show Markdown as # and ** (Copy and Download keep Markdown)
+function plainText(md) {
+  return md.replace(/^# (.*)$/m, (m, a) => a.toUpperCase()).replace(/^## (.*)$/gm, '$1').replace(/!\[[^\]]*\]\([^)]*\)\n*/g, '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1').replace(/(^|\s)\*([^*]+)\*/g, '$1$2').replace(/^> (.*)$/gm, '“$1”').replace(/_([^_]+)_/g, '$1');
+}
 function saveIfContent() {
   if (hasContent() && (isUnsaved() || !isEditing)) writeToBook();
 }
@@ -1733,7 +1756,7 @@ if (navigator.share) {
 }
 $('shareBtn').onclick = async () => {
   saveIfContent();
-  const text = makeDraft(current, format);
+  const text = plainText(makeDraft(current, format));
   let copied = false;
   try { await navigator.clipboard.writeText(text); copied = true; } catch (e) { /* not allowed: the share still has the text */ }
   const data = { title: current.tea || 'Tea tasting', text };
@@ -1786,7 +1809,9 @@ function finishTasting(share) {
   } else {
     $('saveBtn').focus();
   }
-  if (ok) flash($('saveMsg'), 'Saved in your notebook');
+  finishedNow = true;
+  $('saveBtn').setAttribute('aria-haspopup', 'false');
+  renderStatus();
   // Storage or backup reminder, if due: on top of the Log, and as a toast here at the bottom
   if (showNotice()) showToast($('noticeText').textContent, () => $('noticeAction').click(), 'Back up');
 }
@@ -1802,7 +1827,7 @@ function doneEditing() {
   flash($('bookMsg'), 'Saved in your notebook');
 }
 // Bottom bar: Finish opens the sheet; Done (old tasting) closes it. The summary line always opens the sheet.
-$('saveBtn').onclick = () => { if (isOld()) doneEditing(); else openFinish(); };
+$('saveBtn').onclick = () => { if (finishedNow) { finishedNow = false; startNew(); } else if (isOld()) doneEditing(); else openFinish(); };
 $('finishSummary').onclick = openFinish;
 $('finishSave').onclick = () => finishTasting(false);
 $('finishShare').onclick = () => finishTasting(true);
@@ -1907,8 +1932,9 @@ $('recentTeas').onclick = (e) => {
   $('fGrams').value = current.grams;
   $('fMl').value = current.ml;
   $('fTemp').value = current.temp;
-  $('brewBox').open = Boolean(current.grams || current.ml || current.temp);
+  
   renderTeaHelpers();
+  renderDetails();
   renderMarkdown();
   document.querySelector('[data-timer="0"]')?.focus();
 };
@@ -2042,17 +2068,20 @@ $('intro').hidden = Boolean(readSetting(INTRO_KEY) || readSetting('steepnotes.we
 
 // One notice at a time on top of the Log: storage nearly full > continue the last tasting > backup reminder
 let noticeHandlers = null;
-function setNotice(text, actionLabel, onAction, closeLabel, onClose) {
+function setNotice(text, actionLabel, onAction, closeLabel, onClose, middle = null) {
   $('notice').hidden = !text;
+  $('noticeAction2').hidden = !middle;
   if (!text) { noticeHandlers = null; return; }
   $('noticeText').textContent = text;
   $('noticeAction').textContent = actionLabel;
   $('noticeClose').textContent = closeLabel;
-  noticeHandlers = { onAction, onClose };
+  if (middle) $('noticeAction2').textContent = middle.label;
+  noticeHandlers = { onAction, onClose, onMiddle: middle && middle.onAction };
   $('intro').hidden = true;
   measureBars();
 }
 $('noticeAction').onclick = () => { const h = noticeHandlers; setNotice(''); if (h && h.onAction) h.onAction(); };
+$('noticeAction2').onclick = () => { const h = noticeHandlers; setNotice(''); if (h && h.onMiddle) h.onMiddle(); };
 $('noticeClose').onclick = () => { const h = noticeHandlers; setNotice(''); if (h && h.onClose) h.onClose(); };
 
 function showNotice() {
@@ -2104,9 +2133,12 @@ if (lastTasting && Date.now() - lastAt < REOPEN_HOURS * 3600 * 1000) {
   if (lastTasting) {
     const name = lastTasting.tea && lastTasting.tea.trim();
     const when = lastAt ? relativeDay(new Date(lastAt - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)) : '';
-    setNotice((name ? 'Continue ' + name : 'Continue your unnamed tasting') + (when ? ' from ' + when : '') + '? This is a new tasting.',
-      'Continue', () => { openTasting(lastTasting, Boolean(lastSaved), true); measureBars(); },
-      'No', () => writeSetting(LAST_KEY, ''));
+    const reopen = () => { openTasting(lastTasting, Boolean(lastSaved), true); measureBars(); };
+    // Finish catches the closing questions (rating, takeaway, photo) for people who put the phone down after the last cup
+    setNotice((name || 'Your last tasting') + (when ? ' from ' + when : '') + ' isn’t finished. Add a rating and takeaway?',
+      'Finish', () => { reopen(); openFinish(); },
+      'No', () => writeSetting(LAST_KEY, ''),
+      { label: 'Continue', onAction: reopen });
   } else {
     showNotice();
   }
