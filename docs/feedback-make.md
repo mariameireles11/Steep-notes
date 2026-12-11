@@ -26,7 +26,7 @@ Every Monday 09:00 → answers since the last digest → 5 or more? → AI theme
 
 | # | Module | Settings |
 |---|---|---|
-| 1 | **Webhooks › Custom webhook** | Create a webhook called `steep-notes-feedback`. Copy its address. Click **Re-determine data structure**, then send one test from the live site so Make learns the fields: `rating`, `message`, `email`, `screen`. |
+| 1 | **Webhooks › Custom webhook** | Create a webhook called `steep-notes-feedback` (Maximum number of results: 10). Copy its address. Click **Re-determine data structure**, then send one test from the live site so Make learns the fields: `rating`, `message`, `email`, `screen`. |
 | 2 | **Google Sheets › Add a row** | Spreadsheet *Steep Notes feedback*, sheet *raw*. `received_at` = `{{formatDate(now; "YYYY-MM-DD HH:mm")}}` · `received_ts` = `{{timestamp}}` · `rating`, `message`, `email`, `screen` from step 1. |
 
 Scenario settings: turn on **Data is confidential**, so Make doesn't keep answers in its run history. Turn the scenario on (**Immediately as data arrives**).
