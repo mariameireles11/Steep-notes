@@ -1,30 +1,46 @@
 # Steep Notes
 
-A tea tasting notebook that runs in your browser. Log a tasting one infusion at a time (steep timer with a target, vibration and beep, screen kept awake; earlier infusions fold into one line; **Next steep** adds the next infusion and starts its timer), then **Finish** (rating, takeaway, photo) and share it as a blog post or an Instagram caption in Markdown, through the phone's share sheet (text + photo) or Copy/Download.
+Caderno de provas de chá para o telemóvel. Quem prova chá dita uma nota por infusão enquanto prova, e a app organiza as notas e transforma a prova num post ou numa legenda pronta a partilhar. Resolve um problema simples: com as mãos ocupadas, escrever dá demasiado trabalho e as notas ficam pelas primeiras chávenas.
 
-- **Saving:** a tasting saves itself in the notebook once it has a name and a first note; there is no Save button. A new tasting without a name is kept as a draft. Back within 3 hours, the same tasting is still open; after a longer break a new tasting starts and a notice offers **Continue**, so a new tea is never typed over an old one. Finish never saves an empty tasting. An old tasting opened from the Notebook has **Done** (back to the Notebook) instead of Finish, and **Undo changes** puts it back as it was when first opened that day. Recent teas are suggested (and one tap away) when you start a new tasting.
+**Ver online:** https://steep-notes.netlify.app
 
-- **Welcome page:** `welcome.html` (+ `welcome.css`, `welcome.js`), at `/welcome` on Netlify, says what Steep Notes is in one scroll. A browser with an empty notebook is sent there once; anyone with tastings goes straight to the app. The 亀鷺 seal and "How it works" link back to it.
-- **Three files:** `index.html` (structure), `style.css` (look) and `script.js` (behaviour), in plain HTML, CSS and JavaScript. No frameworks, no build step, no server.
-- **To use it:** download the three files into the same folder and double-click `index.html`. It opens in your browser.
-- **Responsive:** works from 320px phones up to desktop.
-- **Your data:** saved in the browser's localStorage, on that device and in that browser only. Clearing site data deletes it, so back up often: **Notebook → Back up** downloads one `.json` file with every tasting and photo, and **Restore** reads it back (on the same or another device). The Notebook (and the Log) warn when storage is nearly full, and the Log reminds you to back up every 5 tastings.
-- **Help in the app:** "How it works" (Notebook, and the first-visit note) explains where data lives, what goes to the AI, seasons and sharing.
-- **AI (OpenAI, `gpt-5.4-mini`):** a photo of paper notes is read by AI, rough notes become notes per infusion, and "Write with AI" drafts the post or caption. Dictation uses the browser's own speech recognition (Chrome, Edge, Safari). AI only works on Netlify; everything else also works offline. If the AI is unavailable (no credit, no key), the notes are split by line straight away (a new line or "first", "second"… starts an infusion); if it's only busy or fails, the app keeps the text and offers **Split without AI**. Quick capture results are added after the infusions you already have ("Replace all" is the other option). Each infusion card has its own mic for dictating while you taste. Once the AI has answered "unavailable", the AI buttons say "AI paused" until the tab is closed, and act without calling it. The steep timer suggests the time you used for the same infusion the last time you logged that tea. The technical reason goes to the browser console.
-- **The API key never touches the code:** the browser calls `netlify/functions/chat.js`, which reads `OPENAI_API_KEY` from Netlify's environment variables.
-- **Feedback:** a small round button at the left of the bottom bar opens a short form. It goes to `netlify/functions/feedback.js`, which forwards it to Make (Google Sheet, then a weekly OpenAI summary in a "digest" tab). Set up in [docs/feedback-make.md](docs/feedback-make.md); needs `MAKE_FEEDBACK_WEBHOOK` in Netlify.
-- **Export:** copy or download each tasting, or the whole notebook, as Markdown (`.md`).
+## Pitch e motion
 
-## Deploy on Netlify (with AI)
+- Pitch (30 s): [link]
+- Motion da app: https://steep-notes.netlify.app/video.html
 
-1. In Netlify, choose **Add new project → Import an existing project** and pick this repository. No build command is needed; `netlify.toml` already sets the folder and the functions.
-2. Go to **Project configuration → Environment variables → Add a variable**. Key: `OPENAI_API_KEY`. Value: your key from platform.openai.com. Keep **All scopes** (on paid plans, any choice that includes **Functions** works).
-3. Redeploy (**Deploys → Trigger deploy**). Netlify only applies new or changed variables on the next deploy.
+## O problema
 
-To try it on your computer: install the Netlify CLI and run `netlify dev` in this folder, with the key in a local `.env` file (`OPENAI_API_KEY=...`). `.env` is in `.gitignore`, so it never reaches GitHub.
+Na pesquisa de 4 de dezembro (desk research em fóruns e comunidades de chá, não entrevistas), um padrão repetia-se: as pessoas tomam notas nas primeiras chávenas e depois desistem, porque escrever com as mãos ocupadas, entre infusões, dá demasiado trabalho. A hipótese mais arriscada é esta: deixam de registar por causa do esforço, e não por já não precisarem das notas.
 
-## GitHub Pages (without AI)
+## Como funciona
 
-GitHub Pages only serves static files, so the app works there but the AI buttons show an error. Settings → Pages → Deploy from a branch → `main`, `/ (root)`.
+1. **Input:** dita (ou escreve) uma nota por cada infusão, com o temporizador a contar.
+2. **IA:** a IA divide o texto em notas por infusão. Se não estiver disponível, a app divide localmente, por linhas.
+3. **Output:** no fim, gera um post ou uma legenda para Instagram, para copiar, descarregar em `.md` ou partilhar pelo telemóvel.
 
-Each person's notes stay in their own browser. Only the text or photo you send to the AI leaves the device.
+## Stack e decisões técnicas
+
+- **Frontend:** HTML, CSS e JavaScript simples, sem frameworks nem build. Fácil de mudar e de perceber.
+- **Dados:** `localStorage` no próprio browser, sem contas nem servidor. Para não perder dados, há backup e restauro num ficheiro `.json`.
+- **IA:** `netlify/functions/chat.js` chama a OpenAI (`gpt-5.4-mini`). A chave fica no servidor, nunca no código do browser.
+- **Voz:** Web Speech API, o reconhecimento de voz do próprio browser. Grátis e sem enviar áudio para a IA.
+- **Feedback:** um formulário envia para um webhook do Make, que guarda numa Google Sheet e escreve um resumo semanal.
+- **Deploy:** Netlify, porque corre as functions (o GitHub Pages só serve ficheiros estáticos).
+
+## Como correr localmente
+
+1. Instala a Netlify CLI e corre `netlify dev` na pasta do projeto.
+2. Cria um ficheiro `.env` com as variáveis `OPENAI_API_KEY` e, para o feedback, `MAKE_FEEDBACK_WEBHOOK`. O `.env` está no `.gitignore`.
+
+Sem as variáveis, a app funciona na mesma; só a IA e o feedback falham.
+
+## Testes e próximos passos
+
+- **Feito:** duas avaliações heurísticas (Nielsen) a 11 de dezembro, com média de 3,0 e depois 3,8, e uma análise de fricção e de abandono do fluxo; as correções entraram nos PRs #5 a #11.
+- **Ainda não há dados de utilizadores reais.**
+- **A seguir:** observar 2 ou 3 colegas a usar a app, testar a partilha num Android e carregar crédito na OpenAI para a IA voltar a funcionar em produção.
+
+## Autor
+
+Maria Meireles
