@@ -17,7 +17,9 @@ Na pesquisa de 4 de dezembro (desk research em fóruns e comunidades de chá, n�
 
 1. **Input:** dita (ou escreve) uma nota por cada infusão, com o temporizador a contar.
 2. **IA:** a IA divide o texto em notas por infusão. Se não estiver disponível, a app divide localmente, por linhas.
-3. **Output:** no fim, gera um post ou uma legenda para Instagram, para copiar, descarregar em `.md` ou partilhar pelo telemóvel.
+3. **Rever:** enquanto ditas, vês as palavras a aparecer. No fim, a nota fica realçada e o botão **Fix words** seleciona o que acabou de ser ditado, para corrigires o que o barulho baralhou.
+4. **Terminar quando quiseres:** a prova fica por terminar até carregares em **Finish**, sem limite de tempo. Com **Finish later**, fica no Notebook em **To finish**, para acabares em casa.
+5. **Output:** escolhes o formato que te serve, e a app lembra-se dele: legenda para **Instagram**, post para **Blog · Substack** (o Copy leva a formatação) ou página para **Notion** (Markdown com uma tabela das infusões). Podes copiar, descarregar em `.md` ou partilhar pelo telemóvel.
 
 ## Stack e decisões técnicas
 
@@ -49,11 +51,11 @@ Sem as variáveis, a app funciona na mesma; só a IA e o feedback falham.
 - **Feito:** duas avaliações heurísticas (Nielsen) a 11 de dezembro, com média de 3,0 e depois 3,8, e uma análise de fricção e de abandono do fluxo; as correções entraram nos PRs #5 a #11.
 - **Com pessoas reais:** mostrei a app no telemóvel a 3 pessoas amigas que gostam de chá, enquanto lhes servia chá (uma na loja onde trabalha, outra em minha casa); uma delas publica sobre chá e comida. Gostaram muito, sobretudo das fotografias, dos nomes e de poder pesquisar no Notebook.
   - *"É um bocado too much entrar logo com o log, e se nunca tiver usado? Mas se já tiver usado não quero que me chateiem."* Daqui vieram a página inicial (`/welcome`, só na primeira visita) e o guia ("How it works").
-  - *"Quero editar o que ditei, às vezes engana-se e com barulho é pior."* O ditado já cai numa caixa de texto editável, mas isso não é óbvio.
-  - *"Gostava de guardar e depois completar em casa… não quero fechar logo."* A prova grava-se sozinha e pode ser reaberta no Notebook, mas depois de 3 horas a app começa uma prova nova e só oferece "Continue".
-  - *"Só partilhar no Insta é chato, gosto de algo mais completo para guardar no Notion ou partilhar num blog."* Já há post em Markdown e download `.md`; cada pessoa quer coisas diferentes, por isso um só formato "completo" não serve.
+  - *"Quero editar o que ditei, às vezes engana-se e com barulho é pior."* O ditado já caía numa caixa de texto editável, mas isso não era óbvio. Agora a nota fica realçada depois de ditar e o botão **Fix words** seleciona o texto ditado (PR #17).
+  - *"Gostava de guardar e depois completar em casa… não quero fechar logo."* Antes, depois de 3 horas a app começava uma prova nova e a antiga parecia terminada. Agora fica por terminar até ao Finish, num grupo **To finish** no Notebook (PR #17).
+  - *"Só partilhar no Insta é chato, gosto de algo mais completo para guardar no Notion ou partilhar num blog."* Cada pessoa quer coisas diferentes, por isso um só formato "completo" não serve. Agora há três formatos à escolha, Instagram, Blog · Substack e Notion, e a app lembra-se do último (PR #17).
 - **Ainda não há métricas de uso.**
-- **A seguir:** tornar a edição do ditado visível, deixar uma prova "por acabar" sem limite de horas, formatos de exportação à escolha de cada pessoa (Notion, blog, Instagram), observar 2 ou 3 colegas a usar a app, testar a partilha num Android e carregar crédito na OpenAI para a IA voltar a funcionar em produção.
+- **A seguir:** testar com as mesmas 3 pessoas se a edição do ditado e o "To finish" ficaram óbvios, confirmar a colagem no Notion e no Substack com quem publica, observar 2 ou 3 colegas a usar a app, testar a partilha num Android e carregar crédito na OpenAI para a IA voltar a funcionar em produção.
 
 ## Autor
 
