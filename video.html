@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steep Notes · 30 s</title>
+<!--
+  Steep Notes launch motion, 30 s, 16:9.
+  Click "Ver com som" to start (browsers only play sound after a click); then it loops.
+  Click or Space restarts. Add ?autoplay to the URL to skip the start screen (silent).
+  Music is generated live with the Web Audio API, so there are no rights issues.
+  Colours and fonts come from the app (style.css / script.js).
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&family=Shippori+Mincho:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #ffffff; --ink: #2a2620; --soft: #6b5f4d; --line: #e6e1d8;
+    --panel: #f8f6f1; --paper: #fbf6ec; --seal: #a8604a; --gold: #e6c88a;
+    --winter: #2e4b71; --winter-tint: #a1aebf;
+    --spring: #d9849b; --summer: #3f8f68; --autumn: #a35e47;
+    --font-text: 'Quicksand', system-ui, sans-serif;
+    --font-kanji: 'Shippori Mincho', serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #14120f; overflow: hidden; cursor: pointer; }
+
+  /* 1920×1080 stage, scaled to fit the window */
+  #stage {
+    position: absolute; left: 50%; top: 50%;
+    width: 1920px; height: 1080px;
+    transform-origin: 0 0;
+    background: var(--paper); color: var(--ink);
+    font-family: var(--font-text);
+    overflow: hidden;
+  }
+  .scene { position: absolute; inset: 0; opacity: 0; filter: blur(14px); transform: scale(1.04);
+           transition: opacity 1.1s ease, filter 1.1s ease, transform 7s cubic-bezier(.2,.6,.2,1); pointer-events: none; }
+  .scene.on { opacity: 1; filter: none; transform: scale(1); }
+  #stage { background: radial-gradient(ellipse at 30% 20%, #fffaf0 0%, var(--paper) 45%, #f3ead8 100%); }
+
+  /* Magic: golden dust over everything, a warm glow that breathes */
+  #dust { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+  .glow { position: absolute; width: 900px; height: 900px; border-radius: 50%; left: 50%; top: 50%; margin: -450px 0 0 -450px;
+          background: radial-gradient(circle, rgba(230,200,138,.35), transparent 65%); animation: breathe 6s ease-in-out infinite; pointer-events: none; }
+  @keyframes breathe { 0%,100% { transform: scale(.9); opacity: .6; } 50% { transform: scale(1.15); opacity: 1; } }
+  .kanji-bg { transition: opacity 3s ease, transform 8s ease; opacity: 0 !important; transform: scale(1.15); }
+  .on .kanji-bg { opacity: .07 !important; transform: none; }
+  .shine { background: linear-gradient(100deg, currentColor 40%, #fff6d8 50%, currentColor 60%) 200% 0 / 250% 100%;
+           -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .on .shine { animation: shine 2.4s ease 1.6s both; }
+  @keyframes shine { from { background-position: 200% 0; } to { background-position: -50% 0; } }
+  .cup .bowl { box-shadow: 0 0 0 rgba(230,200,138,0); transition: box-shadow 1.5s ease 3.5s; }
+  .on .cup .bowl { box-shadow: 0 0 50px rgba(230,200,138,.7); }
+  .phone::after { content: ''; position: absolute; inset: -40px; border-radius: 90px; z-index: -1;
+                  background: radial-gradient(circle, rgba(230,200,138,.45), transparent 70%); animation: breathe 5s ease-in-out infinite; }
+
+  /* Start screen: browsers only play sound after a click */
+  #start { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(46,75,113,.9); color: var(--paper);
+           font-family: var(--font-text); transition: opacity .8s ease; }
+  #start.gone { opacity: 0; pointer-events: none; }
+  #start button { font: 700 44px var(--font-text); color: var(--winter); background: var(--paper); border: 0; border-radius: 999px; padding: 28px 64px; cursor: pointer;
+                  box-shadow: 0 0 60px rgba(230,200,138,.6); }
+  #start p { text-align: center; font-size: 26px; margin-top: 28px; opacity: .8; }
+  #mute { position: absolute; right: 30px; top: 30px; z-index: 9; font: 600 22px var(--font-text); background: rgba(255,255,255,.7); color: var(--ink);
+          border: 0; border-radius: 999px; padding: 10px 22px; cursor: pointer; opacity: .5; }
+
+  /* Shared bits */
+  .eyebrow { font-weight: 700; letter-spacing: .22em; text-transform: uppercase; font-size: 26px; color: var(--seal); }
+  .big { font-weight: 700; font-size: 104px; line-height: 1.05; letter-spacing: -.01em; margin: 0; }
+  .mid { font-weight: 500; font-size: 54px; line-height: 1.2; color: var(--soft); margin: 0; }
+  .em { color: var(--winter); }
+  .rise { opacity: 0; transform: translateY(40px); transition: opacity .8s ease, transform .8s cubic-bezier(.2,.8,.2,1); }
+  .on .rise { opacity: 1; transform: none; }
+  .d1 { transition-delay: .3s !important; } .d2 { transition-delay: 1.1s !important; }
+  .d3 { transition-delay: 1.9s !important; } .d4 { transition-delay: 2.7s !important; }
+  .d5 { transition-delay: 3.5s !important; }
+
+  /* Kanji brush mark in the background */
+  .kanji-bg { position: absolute; font-family: var(--font-kanji); font-weight: 600; color: var(--winter); opacity: .06; font-size: 900px; line-height: 1; right: -60px; bottom: -160px; }
+
+  /* ---------- Scene 1: six cups ---------- */
+  #s1 .copy { position: absolute; left: 160px; top: 170px; }
+  .cups { position: absolute; left: 160px; right: 160px; bottom: 170px; display: flex; gap: 48px; }
+  .cup { flex: 1; height: 300px; position: relative; opacity: 0; transform: translateY(30px) scale(.9);
+         transition: opacity .5s ease, transform .6s cubic-bezier(.2,.8,.2,1); }
+  .on .cup { opacity: 1; transform: none; }
+  .cup .bowl { position: absolute; left: 10%; right: 10%; bottom: 40px; height: 170px; border-radius: 0 0 120px 120px;
+               background: #fff; border: 6px solid var(--ink); overflow: hidden; }
+  .cup .tea { position: absolute; left: 0; right: 0; bottom: 0; height: 75%; }
+  .cup .num { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-weight: 700; font-size: 30px; color: var(--soft); }
+  .cup .steam { position: absolute; left: 50%; top: 10px; width: 6px; height: 60px; margin-left: -3px; border-radius: 6px;
+                background: var(--line); animation: steam 2.4s ease-in-out infinite; }
+  @keyframes steam { 0%,100% { transform: translateY(0) scaleY(1); opacity: .2; } 50% { transform: translateY(-14px) scaleY(1.3); opacity: .9; } }
+
+  /* ---------- Scene 2: the notebook gives up ---------- */
+  #s2 .copy { position: absolute; left: 160px; top: 260px; width: 860px; }
+  .paper { position: absolute; right: 180px; top: 150px; width: 640px; height: 780px; background: #fff;
+           border: 3px solid var(--line); border-radius: 18px; padding: 70px 60px; transform: rotate(2deg);
+           box-shadow: 0 30px 60px rgba(42,38,32,.12); }
+  .paper .row { display: flex; align-items: center; gap: 24px; height: 88px; border-bottom: 2px dashed var(--line); font-size: 30px; color: var(--soft); }
+  .paper .row b { font-weight: 700; color: var(--ink); width: 70px; }
+  .scribble { height: 16px; border-radius: 8px; background: var(--ink); opacity: .75; transform-origin: left; transform: scaleX(0);
+              transition: transform .7s ease; }
+  .on .scribble { transform: scaleX(1); }
+  .row.r3 .scribble { opacity: .35; }
+  .row.empty b { color: var(--line); }
+  .pen-drop { position: absolute; right: 120px; bottom: 120px; width: 26px; height: 260px; border-radius: 13px;
+              background: var(--seal); transform: rotate(-35deg) translateY(-40px); opacity: 0;
+              transition: transform 1s cubic-bezier(.5,0,.7,1) 3.4s, opacity .4s ease 3.4s; }
+  .on .pen-drop { opacity: 1; transform: rotate(75deg) translate(120px, 40px); }
+
+  /* ---------- Phone mock (scenes 3–5) ---------- */
+  .phone { position: absolute; right: 230px; top: 70px; width: 470px; height: 940px; border-radius: 64px;
+           background: #1d1a16; padding: 18px; box-shadow: 0 40px 80px rgba(42,38,32,.25);
+           transform: translateY(60px); opacity: 0; transition: transform .9s cubic-bezier(.2,.8,.2,1), opacity .6s ease; }
+  .on .phone { transform: none; opacity: 1; }
+  .screen { width: 100%; height: 100%; border-radius: 48px; background: var(--bg); overflow: hidden; position: relative; }
+  .app-head { background: var(--winter-tint); border-bottom: 5px solid var(--winter); padding: 54px 26px 18px; display: flex; align-items: center; gap: 14px; }
+  .app-head .k { font-family: var(--font-kanji); font-weight: 600; font-size: 34px; width: 52px; height: 52px; border-radius: 50%;
+                 display: grid; place-items: center; background: var(--paper); color: var(--winter); }
+  .app-head h4 { margin: 0; font-size: 28px; font-weight: 700; }
+  .app-body { padding: 24px; }
+  .label { font-size: 17px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--soft); margin-bottom: 10px; }
+  .tea-name { font-size: 26px; font-weight: 700; margin-bottom: 4px; }
+  .tea-meta { font-size: 18px; color: var(--soft); margin-bottom: 22px; }
+
+  /* Scene 3: voice capture */
+  .mic-wrap { display: grid; place-items: center; margin: 40px 0 30px; position: relative; height: 200px; }
+  .mic { width: 150px; height: 150px; border-radius: 50%; background: var(--winter); display: grid; place-items: center; position: relative; z-index: 1; }
+  .ring { position: absolute; width: 150px; height: 150px; border-radius: 50%; border: 4px solid var(--winter); opacity: 0; }
+  .on .ring { animation: ring 1.8s ease-out infinite; }
+  .on .ring.b { animation-delay: .6s; } .on .ring.c { animation-delay: 1.2s; }
+  @keyframes ring { from { transform: scale(1); opacity: .6; } to { transform: scale(1.9); opacity: 0; } }
+  .bars { display: flex; justify-content: center; gap: 8px; height: 50px; align-items: center; margin-bottom: 24px; }
+  .bars i { width: 8px; border-radius: 4px; background: var(--seal); height: 12px; }
+  .on .bars i { animation: bar 1s ease-in-out infinite; }
+  .bars i:nth-child(2n) { animation-delay: .2s !important; } .bars i:nth-child(3n) { animation-delay: .4s !important; }
+  @keyframes bar { 0%,100% { height: 10px; } 50% { height: 46px; } }
+  .transcript { background: var(--panel); border-radius: 20px; padding: 20px 22px; font-size: 22px; line-height: 1.45; min-height: 170px; }
+  .transcript .caret { display: inline-block; width: 3px; height: 24px; background: var(--winter); vertical-align: -4px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* Scene 4: one note per cup */
+  .inf { display: flex; gap: 14px; align-items: flex-start; padding: 13px 0; border-bottom: 2px solid var(--line);
+         opacity: 0; transform: translateX(40px); transition: opacity .45s ease, transform .5s cubic-bezier(.2,.8,.2,1); }
+  .on .inf { opacity: 1; transform: none; }
+  .inf .dot { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 18px; color: var(--ink); border: 3px solid rgba(42,38,32,.15); }
+  .inf .t { font-size: 19px; line-height: 1.3; }
+  .inf .t small { display: block; color: var(--soft); font-size: 16px; font-weight: 600; }
+  .best { display: inline-block; font-size: 13px; font-weight: 700; color: #fff; background: var(--seal); border-radius: 999px; padding: 2px 10px; margin-left: 6px; vertical-align: 2px; }
+
+  /* Scene 5: post ready */
+  .post { background: var(--panel); border-radius: 22px; padding: 22px; font-size: 19px; line-height: 1.5; }
+  .post h5 { font-size: 24px; margin: 0 0 8px; }
+  .post .stars { color: var(--seal); font-size: 24px; letter-spacing: 3px; margin-bottom: 8px; }
+  .post p { margin: 0 0 10px; }
+  .post .tags { color: var(--winter); font-weight: 600; }
+  .copy-btn { margin-top: 20px; background: var(--winter); color: #fff; border-radius: 16px; padding: 18px; text-align: center; font-weight: 700; font-size: 22px; position: relative; overflow: hidden; }
+  .copy-btn .ok { position: absolute; inset: 0; display: grid; place-items: center; background: var(--summer); opacity: 0; transition: opacity .3s ease 3.6s; }
+  .on .copy-btn .ok { opacity: 1; }
+  .tap { position: absolute; width: 70px; height: 70px; border-radius: 50%; background: rgba(42,38,32,.25); border: 4px solid rgba(255,255,255,.8);
+         left: 200px; bottom: 60px; opacity: 0; transform: scale(1.6); transition: opacity .3s ease 3.2s, transform .4s ease 3.2s; }
+  .on .tap { opacity: 1; transform: scale(1); }
+
+  /* Copy column for scenes 3–5 */
+  .side { position: absolute; left: 160px; top: 0; bottom: 0; width: 980px; display: flex; flex-direction: column; justify-content: center; gap: 36px; }
+  .step { display: inline-flex; align-items: center; gap: 18px; }
+  .step .n { width: 64px; height: 64px; border-radius: 50%; background: var(--winter); color: #fff; font-weight: 700; font-size: 30px; display: grid; place-items: center; }
+
+  /* ---------- Scene 6: call to action ---------- */
+  #s6 { background: radial-gradient(ellipse at 50% 40%, #3d5f8c, var(--winter) 70%); color: var(--paper); }
+  #s6 .kanji-bg { color: var(--paper); opacity: .07; }
+  #s6 .wrap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 40px; }
+  .logo { display: flex; align-items: center; gap: 26px; font-size: 64px; font-weight: 700; }
+  .logo .k { font-family: var(--font-kanji); font-weight: 600; width: 96px; height: 96px; border-radius: 50%; background: var(--paper); color: var(--winter); display: grid; place-items: center; font-size: 60px; }
+  #s6 .big { font-size: 96px; max-width: 1500px; }
+  #s6 .big .hl { color: var(--gold); }
+  #s6 .glow { background: radial-gradient(circle, rgba(230,200,138,.25), transparent 65%); }
+  .url { font-size: 40px; font-weight: 600; background: var(--paper); color: var(--winter); padding: 22px 48px; border-radius: 999px; }
+  .seasons { display: flex; gap: 16px; }
+  .seasons i { width: 70px; height: 10px; border-radius: 5px; }
+
+  /* Progress bar */
+  #bar { position: absolute; left: 0; bottom: 0; height: 6px; background: var(--gold); width: 0; z-index: 5; }
+
+  /* =========================================================
+     INK-WASH LOOK (shan shui): rice paper, lots of empty space,
+     small elements, ink strokes and a red seal.
+     ========================================================= */
+  #stage { background: #efe6d2 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .25 0 0 0 0 .15 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  .glow, .phone::after { display: none !important; }
+  .kanji-bg { display: none; }
+  .scene.on { filter: none; }
+  .scene { filter: blur(6px); }
+
+  .eyebrow { font-size: 16px; letter-spacing: .4em; color: #8a7d68; }
+  .big { font-family: var(--font-kanji); font-weight: 400; font-size: 58px !important; line-height: 1.3; color: #2a2620; }
+  .mid { font-size: 24px; color: #7a6e5c; font-weight: 500; }
+  .em { color: #2a2620; }
+  .step { gap: 14px; }
+  .step .n { width: 34px; height: 34px; font-size: 16px; background: none; color: #a8402e; border: 1.5px solid #a8402e; }
+  .side { left: 240px; width: 640px; gap: 22px; }
+
+  /* Scene 1: small ink cups along the bottom right */
+  #s1 .copy { left: 240px; top: 280px; }
+  .cups { left: auto; right: 260px; bottom: 260px; width: 620px; gap: 22px; }
+  .cup { height: 120px; }
+  .cup .bowl { height: 62px; bottom: 26px; border-width: 2.5px; border-color: rgba(42,38,32,.8); border-radius: 0 0 60px 60px; background: transparent; box-shadow: none !important; }
+  .cup .tea { opacity: .55; filter: blur(1px); }
+  .cup .num { font-size: 14px; font-family: var(--font-kanji); }
+  .cup .steam { top: 0; width: 2px; height: 30px; background: rgba(42,38,32,.25); }
+
+  /* Scene 2: a small sheet, ink lines */
+  #s2 .copy { left: 240px; top: 300px; width: 700px; }
+  .paper { right: 300px; top: 300px; width: 300px; height: 380px; padding: 34px 28px; border: 0; border-radius: 2px; background: #f7f1e3; box-shadow: 0 10px 30px rgba(42,38,32,.08); }
+  .paper .row { height: 50px; font-size: 16px; border-bottom: 1px solid rgba(42,38,32,.12); }
+  .paper .row b { width: 30px; font-family: var(--font-kanji); font-weight: 400; }
+  .scribble { height: 6px; border-radius: 6px; filter: blur(.4px); }
+  .pen-drop { right: 250px; bottom: 300px; width: 8px; height: 120px; background: #2a2620; }
+
+  /* Phone: small, flat, like a painted object */
+  .phone { right: 300px; top: 230px; width: 290px; height: 590px; padding: 10px; border-radius: 40px; background: #2a2620; box-shadow: 0 16px 40px rgba(42,38,32,.15); }
+  .screen { border-radius: 31px; background: #fbf7ee; }
+  .app-head { padding: 30px 16px 10px; gap: 8px; border-bottom-width: 3px; }
+  .app-head .k { width: 30px; height: 30px; font-size: 18px; }
+  .app-head h4 { font-size: 16px; }
+  .app-body { padding: 14px; }
+  .label { font-size: 10px; margin-bottom: 6px; }
+  .tea-name { font-size: 16px; } .tea-meta { font-size: 11px; margin-bottom: 10px; }
+  .mic-wrap { height: 120px; margin: 16px 0; }
+  .mic, .ring { width: 86px; height: 86px; } .mic svg { width: 36px; height: 36px; }
+  .bars { height: 28px; gap: 5px; margin-bottom: 12px; } .bars i { width: 4px; }
+  @keyframes bar { 0%,100% { height: 6px; } 50% { height: 26px; } }
+  .transcript { font-size: 13px; padding: 12px; min-height: 100px; border-radius: 12px; }
+  .transcript .caret { height: 14px; width: 2px; }
+  .inf { padding: 8px 0; gap: 8px; border-bottom-width: 1px; }
+  .inf .dot { width: 24px; height: 24px; font-size: 11px; border-width: 2px; }
+  .inf .t { font-size: 12px; } .inf .t small { font-size: 10px; }
+  .best { font-size: 8px; padding: 1px 6px; }
+  .post { font-size: 12px; padding: 14px; border-radius: 12px; }
+  .post h5 { font-size: 15px; } .post .stars { font-size: 14px; }
+  .copy-btn { font-size: 14px; padding: 11px; border-radius: 10px; margin-top: 12px; }
+  .tap { width: 40px; height: 40px; left: 120px; bottom: 40px; border-width: 2px; }
+
+  /* Scene 6: back on paper, ink and a seal */
+  #s6 { background: none; color: #2a2620; }
+  #s6 .wrap { gap: 30px; }
+  .logo { font-size: 30px; gap: 14px; }
+  .logo .k { width: 50px; height: 50px; font-size: 30px; background: #2a2620; color: #efe6d2; }
+  #s6 .logo .k { background: #2a2620; color: #efe6d2; }
+  #s6 .big { font-size: 64px !important; }
+  #s6 .big .hl { color: #a8402e; }
+  .url { font-size: 22px; padding: 12px 30px; background: none; color: #2a2620; border: 1.5px solid rgba(42,38,32,.5); }
+  .seasons i { width: 40px; height: 4px; opacity: .7; }
+
+  /* Ink-wash mountains (always there, very faint) */
+  #ink { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+  #ink .m { opacity: 0; transition: opacity 4s ease; }
+  #ink.on .m { opacity: 1; }
+  .scene { z-index: 1; }
+
+  /* A brush stroke under the headline of each scene */
+  .brush { display: block; width: 260px; height: 26px; margin-top: 18px; }
+  .brush path { stroke-dasharray: 400; stroke-dashoffset: 400; transition: stroke-dashoffset 1.4s ease 1.2s; }
+  .on .brush path { stroke-dashoffset: 0; }
+
+  /* Red seal, bottom right, like a painter's signature */
+  #seal { position: absolute; right: 120px; bottom: 110px; z-index: 3; display: flex; align-items: flex-end; gap: 14px; }
+  #seal .v { writing-mode: vertical-rl; font-family: var(--font-kanji); font-size: 20px; letter-spacing: .3em; color: #5a5040; }
+  #seal .stamp { width: 54px; height: 54px; background: #a8402e; color: #f3e8d6; border-radius: 4px; display: grid; place-items: center;
+                 font-family: var(--font-kanji); font-size: 32px; opacity: .88; filter: url(#rough); }
+  #mute { background: none; opacity: .4; font-size: 16px; }
+  #bar { height: 3px; background: rgba(42,38,32,.25); }
+  #start { background: rgba(239,230,210,.94); color: #2a2620; }
+  #start button { font: 400 30px var(--font-kanji); background: none; color: #2a2620; border: 1.5px solid #2a2620; padding: 18px 44px; box-shadow: none; }
+  #start p { font-size: 16px; letter-spacing: .3em; }
+
+  /* =========================================================
+     LAYOUT GRID: two columns on one centre line (y = 540).
+     Text column: x 200–960. Object column: centred on x = 1400.
+     ========================================================= */
+  .big { font-size: 84px !important; line-height: 1.22; }
+  .mid { font-size: 32px; line-height: 1.4; }
+  .eyebrow { font-size: 20px; margin-bottom: 8px; }
+  .brush { width: 320px; height: 30px; margin-top: 22px; }
+  .step { align-items: flex-start; gap: 22px; }
+  .step .n { width: 46px; height: 46px; font-size: 20px; margin-top: 22px; flex: none; }
+
+  #s1 .copy, #s2 .copy, .side { position: absolute; left: 200px; top: 0; bottom: 0; width: 760px;
+    display: flex; flex-direction: column; justify-content: center; gap: 0; }
+  .side > * + * { margin-top: 28px; }
+  #s1 .copy h1 { margin-top: 16px !important; }
+  #s2 .copy h1 + h1 { margin-top: 0 !important; }
+
+  /* Scene 1: cups, centred on the object column */
+  .cups { left: 1020px; right: auto; width: 760px; top: 440px; bottom: auto; height: 200px; gap: 30px; }
+  .cup { height: 200px; }
+  .cup .bowl { height: 110px; bottom: 40px; border-width: 3px; border-radius: 0 0 90px 90px; }
+  .cup .num { font-size: 22px; }
+  .cup .steam { height: 46px; width: 3px; }
+
+  /* Scene 2: sheet, centred */
+  .paper { right: auto; left: 1180px; top: 250px; width: 440px; height: 580px; padding: 50px 42px; }
+  .paper .row { height: 78px; font-size: 24px; }
+  .paper .row b { width: 44px; }
+  .scribble { height: 9px; }
+  .pen-drop { right: 470px; bottom: 170px; width: 12px; height: 180px; }
+
+  /* Phone: 380 × 780, centred on x = 1400, y = 540 */
+  .phone { right: auto; left: 1210px; top: 150px; width: 290px; height: 600px; zoom: 1.3; }
+  .phone { left: calc(1210px / 1.3); top: calc(150px / 1.3); }
+
+  /* CTA */
+  #s6 .big { font-size: 88px !important; }
+  #s6 .wrap { gap: 40px; }
+  .logo { font-size: 40px; } .logo .k { width: 64px; height: 64px; font-size: 38px; }
+  .url { font-size: 28px; padding: 16px 40px; }
+  .seasons i { width: 56px; height: 5px; }
+
+  /* Step number sits above the headline, so every line starts at x = 200 */
+  .step { flex-direction: column; gap: 18px; }
+  .step .n { margin-top: 0; }
+
+  /* Seal on the right margin, clear of the objects */
+  #seal { right: 90px; bottom: 80px; }
+  #seal .v { font-size: 18px; }
+  #seal .stamp { width: 52px; height: 52px; font-size: 30px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg id="ink" viewBox="0 0 1920 1080" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <filter id="wash" x="-10%" y="-10%" width="120%" height="120%">
+        <feTurbulence type="fractalNoise" baseFrequency=".012 .03" numOctaves="4" seed="3"/>
+        <feDisplacementMap in="SourceGraphic" scale="40"/>
+        <feGaussianBlur stdDeviation="6"/>
+      </filter>
+      <filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2"/><feDisplacementMap in="SourceGraphic" scale="3"/></filter>
+      <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2620" stop-opacity=".22"/><stop offset="1" stop-color="#2a2620" stop-opacity="0"/></linearGradient>
+      <linearGradient id="fade2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2620" stop-opacity=".12"/><stop offset="1" stop-color="#2a2620" stop-opacity="0"/></linearGradient>
+    </defs>
+    <g class="m" filter="url(#wash)">
+      <path d="M1180 1080 L1300 760 L1360 820 L1440 640 L1520 760 L1580 700 L1700 880 L1800 820 L1920 940 L1920 1080 Z" fill="url(#fade2)"/>
+      <path d="M1380 1080 L1500 840 L1560 900 L1640 780 L1760 960 L1920 900 L1920 1080 Z" fill="url(#fade)"/>
+      <path d="M0 1080 L0 880 L90 800 L160 860 L260 760 L380 920 L460 1080 Z" fill="url(#fade2)"/>
+    </g>
+    <g opacity=".14"><circle class="m" cx="1580" cy="230" r="60" fill="#a8402e" filter="url(#wash)"/></g>
+  </svg>
+
+  <!-- 1 · Problem: six cups, same leaves (0–5 s) -->
+  <section class="scene" id="s1">
+    <span class="glow" style="left:50%;top:75%"></span>
+    <div class="copy">
+      <div class="eyebrow rise d1">Provas de chá a sério</div>
+      <h1 class="big rise d2" style="margin-top:24px">Seis chávenas.<br><span class="em">As mesmas folhas.</span></h1>
+      <svg class="brush rise d3" viewBox="0 0 260 26"><path d="M4 16 C60 6, 140 22, 256 10" fill="none" stroke="#2a2620" stroke-width="5" stroke-linecap="round" opacity=".7" filter="url(#rough)"/></svg>
+    </div>
+    <div class="cups">
+      <div class="cup" style="transition-delay:1.6s"><span class="steam"></span><div class="bowl"><div class="tea" style="background:#efe3a6"></div></div><span class="num">1</span></div>
+      <div class="cup" style="transition-delay:1.9s"><span class="steam"></span><div class="bowl"><div class="tea" style="background:#e6c35a"></div></div><span class="num">2</span></div>
+      <div class="cup" style="transition-delay:2.2s"><span class="steam"></span><div class="bowl"><div class="tea" style="background:#d08a2c"></div></div><span class="num">3</span></div>
+      <div class="cup" style="transition-delay:2.5s"><span class="steam"></span><div class="bowl"><div class="tea" style="background:#a8551e"></div></div><span class="num">4</span></div>
+      <div class="cup" style="transition-delay:2.8s"><span class="steam"></span><div class="bowl"><div class="tea" style="background:#d08a2c;opacity:.8"></div></div><span class="num">5</span></div>
+      <div class="cup" style="transition-delay:3.1s"><span class="steam"></span><div class="bowl"><div class="tea" style="background:#e6c35a;opacity:.7"></div></div><span class="num">6</span></div>
+    </div>
+  </section>
+
+  <!-- 2 · Problem: notes stop after cup 2 (5–10 s) -->
+  <section class="scene" id="s2">
+    <div class="copy">
+      <h1 class="big rise d1">Anotas as primeiras…</h1>
+      <h1 class="big rise d3 em" style="margin-top:6px">e desistes.</h1>
+      <svg class="brush rise d4" viewBox="0 0 260 26"><path d="M4 16 C60 6, 140 22, 256 10" fill="none" stroke="#2a2620" stroke-width="5" stroke-linecap="round" opacity=".7" filter="url(#rough)"/></svg>
+      <p class="mid rise d4" style="margin-top:26px">Escrever com as mãos ocupadas é demais.</p>
+    </div>
+    <div class="paper rise">
+      <div class="row"><b>1</b><div class="scribble" style="width:380px;transition-delay:.6s"></div></div>
+      <div class="row"><b>2</b><div class="scribble" style="width:300px;transition-delay:1.3s"></div></div>
+      <div class="row r3"><b>3</b><div class="scribble" style="width:90px;transition-delay:2s"></div></div>
+      <div class="row empty"><b>4</b></div>
+      <div class="row empty"><b>5</b></div>
+      <div class="row empty"><b>6</b></div>
+    </div>
+    <div class="pen-drop"></div>
+  </section>
+
+  <!-- 3 · Solution: speak instead of write (10–16 s) -->
+  <section class="scene" id="s3">
+    <span class="kanji-bg">冬</span>
+    <div class="side">
+      <div class="step rise d2"><span class="n">1</span><h1 class="big">Fala em vez<br>de escrever.</h1></div>
+      <p class="mid rise d3">Diz o que sentes. A app transforma em notas.</p>
+      <svg class="brush rise d4" viewBox="0 0 260 26"><path d="M4 16 C60 6, 140 22, 256 10" fill="none" stroke="#2a2620" stroke-width="5" stroke-linecap="round" opacity=".7" filter="url(#rough)"/></svg>
+    </div>
+    <div class="phone">
+      <div class="screen">
+        <div class="app-head"><span class="k">冬</span><h4>Steep Notes</h4></div>
+        <div class="app-body">
+          <div class="label">Captura rápida</div>
+          <div class="tea-name">Dong Ding oolong</div>
+          <div class="tea-meta">5 g · 100 ml · 95 °C</div>
+          <div class="mic-wrap">
+            <span class="ring"></span><span class="ring b"></span><span class="ring c"></span>
+            <div class="mic"><svg width="62" height="62" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
+          </div>
+          <div class="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="transcript"><span id="typed"></span><span class="caret"></span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 · One note per cup (16–22 s) -->
+  <section class="scene" id="s4">
+    <span class="kanji-bg">冬</span>
+    <div class="side">
+      <div class="step rise d1"><span class="n">2</span><h1 class="big">Uma nota<br>por chávena.</h1></div>
+      <p class="mid rise d2">Da primeira à sexta, sem largar o bule.</p>
+    </div>
+    <div class="phone">
+      <div class="screen">
+        <div class="app-head"><span class="k">冬</span><h4>Steep Notes</h4></div>
+        <div class="app-body">
+          <div class="label">Infusões</div>
+          <div class="inf" style="transition-delay:.8s"><span class="dot" style="background:#efe3a6">1</span><div class="t"><small>20 s</small>Flores brancas, leve, abre devagar.</div></div>
+          <div class="inf" style="transition-delay:1.5s"><span class="dot" style="background:#e6c35a">2</span><div class="t"><small>25 s</small>Mel torrado, corpo redondo.</div></div>
+          <div class="inf" style="transition-delay:2.2s"><span class="dot" style="background:#d08a2c">3</span><div class="t"><small>30 s <span class="best">Best</span></small>Pêssego e avelã, final longo.</div></div>
+          <div class="inf" style="transition-delay:2.9s"><span class="dot" style="background:#a8551e;color:#fff">4</span><div class="t"><small>40 s</small>Mais mineral, ainda doce.</div></div>
+          <div class="inf" style="transition-delay:3.6s"><span class="dot" style="background:#d08a2c">5</span><div class="t"><small>55 s</small>Torra suave, menos corpo.</div></div>
+          <div class="inf" style="transition-delay:4.3s"><span class="dot" style="background:#e6c35a">6</span><div class="t"><small>80 s</small>Limpo, quase água doce.</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 · A post ready at the end (22–26 s) -->
+  <section class="scene" id="s5">
+    <span class="kanji-bg">冬</span>
+    <div class="side">
+      <div class="step rise d1"><span class="n">3</span><h1 class="big">No fim,<br>um post pronto.</h1></div>
+      <p class="mid rise d2">Para o blog ou para o Instagram. Copiar e publicar.</p>
+    </div>
+    <div class="phone">
+      <div class="screen">
+        <div class="app-head"><span class="k">冬</span><h4>Steep Notes</h4></div>
+        <div class="app-body">
+          <div class="label">Post pronto</div>
+          <div class="post rise d1">
+            <h5>Dong Ding, seis infusões</h5>
+            <div class="stars">★★★★☆</div>
+            <p>Começa em flores brancas e mel torrado. A terceira chávena é a melhor: pêssego, avelã e um final que fica.</p>
+            <p>Depois vai ficando mineral e limpo, até à sexta.</p>
+            <div class="tags">#oolong #teatasting #gongfucha</div>
+          </div>
+          <div class="copy-btn">Copiar<span class="ok">Copiado ✓</span></div>
+        </div>
+        <span class="tap"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 · Call to action (26–30 s) -->
+  <section class="scene" id="s6">
+    <span class="glow"></span>
+    <span class="kanji-bg">茶</span>
+    <div class="wrap">
+      <div class="logo rise d1"><span class="k">冬</span>Steep Notes</div>
+      <h1 class="big rise d2">Da última chávena ao post:<br><span class="hl">quatro toques.</span></h1>
+      <div class="url rise d3">steep-notes.netlify.app</div>
+      <div class="seasons rise d4"><i style="background:#a1aebf"></i><i style="background:#d9849b"></i><i style="background:#3f8f68"></i><i style="background:#a35e47"></i></div>
+    </div>
+  </section>
+
+  <div id="seal"><span class="v">Steep Notes</span><span class="stamp">茶</span></div>
+  <canvas id="dust" width="1920" height="1080"></canvas>
+  <button id="mute" type="button">♪ som</button>
+  <div id="start"><div><button type="button">▶ Ver com som</button><p>Steep Notes · 30 s</p></div></div>
+  <div id="bar"></div>
+</div>
+
+<script>
+  // Scene start times in seconds; the loop is 30 s.
+  const SCENES = [['s1', 0], ['s2', 5], ['s3', 10], ['s4', 16], ['s5', 22], ['s6', 26]];
+  const TOTAL = 30;
+  const TRANSCRIPT = '“Terceira chávena, trinta segundos. Pêssego, avelã, final longo. É a melhor.”';
+
+  const stage = document.getElementById('stage');
+  const bar = document.getElementById('bar');
+  const typed = document.getElementById('typed');
+  let start = performance.now();
+  let current = -1;
+
+  // Keep the 1920×1080 stage fitted and centred in any window
+  function fit() {
+    const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    stage.style.transform = `scale(${s}) translate(-50%, -50%)`;
+  }
+  addEventListener('resize', fit); fit();
+
+  function show(i) {
+    SCENES.forEach(([id], j) => document.getElementById(id).classList.toggle('on', j === i));
+    current = i;
+  }
+
+  var tick = function (now) {
+    const t = ((now - start) / 1000) % TOTAL;
+    let i = 0;
+    SCENES.forEach(([, at], j) => { if (t >= at) i = j; });
+    if (i !== current) show(i);
+
+    // Scene 3: type the spoken note, starting 1.5 s in
+    const t3 = t - 11.5;
+    const chars = t3 <= 0 ? 0 : Math.min(TRANSCRIPT.length, Math.floor(t3 * 20));
+    if (typed.textContent.length !== chars) typed.textContent = TRANSCRIPT.slice(0, chars);
+
+    bar.style.width = (t / TOTAL * 100) + '%';
+    requestAnimationFrame(tick);
+  };
+
+  /* ---------- Golden dust (canvas) ---------- */
+  const cv = document.getElementById('dust'), cx = cv.getContext('2d');
+  const motes = Array.from({ length: 18 }, () => ({
+    x: Math.random() * 1920, y: Math.random() * 1080, r: 3 + Math.random() * 6,
+    vy: .05 + Math.random() * .15, vx: (Math.random() - .5) * .3, ph: Math.random() * 6.28
+  }));
+  function drawDust(now) {
+    cx.clearRect(0, 0, 1920, 1080);
+    for (const m of motes) {
+      m.y -= m.vy; m.x += m.vx + Math.sin(now / 2000 + m.ph) * .3;
+      if (m.y < -10) { m.y = 1090; m.x = Math.random() * 1920; }
+      const a = .04 + .05 * (0.5 + 0.5 * Math.sin(now / 1500 + m.ph));
+      const g = cx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.r * 4);
+      g.addColorStop(0, `rgba(42,38,32,${a})`); g.addColorStop(1, 'rgba(42,38,32,0)');
+      cx.fillStyle = g; cx.beginPath(); cx.arc(m.x, m.y, m.r * 4, 0, 6.28); cx.fill();
+    }
+  }
+
+  /* ---------- Relaxed ambient music, generated live (no copyrighted audio) ----------
+     Soft pad chords (Fmaj7 → Am7 → Dm9 → Bbmaj7, 7.5 s each) + gentle pentatonic chimes, through an echo. */
+  let ac = null, master = null, muted = false;
+  const mtof = (n) => 440 * Math.pow(2, (n - 69) / 12);
+  const CHORDS = [[53, 57, 60, 64], [57, 60, 64, 67], [50, 57, 60, 64, 65], [46, 53, 57, 62]];
+  const CHIMES = [72, 74, 77, 79, 81, 84, 86];
+  function initAudio() {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    master = ac.createGain(); master.gain.value = 0;
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200;
+    const delay = ac.createDelay(); delay.delayTime.value = .45;
+    const fb = ac.createGain(); fb.gain.value = .42;
+    const wet = ac.createGain(); wet.gain.value = .35;
+    master.connect(lp); lp.connect(ac.destination);
+    lp.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(ac.destination);
+  }
+  function pad(notes, t0, dur) {
+    notes.forEach((n) => [-4, 4].forEach((det) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = det < 0 ? 'sine' : 'triangle'; o.frequency.value = mtof(n); o.detune.value = det;
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.035, t0 + 2.5);
+      g.gain.setValueAtTime(.035, t0 + dur - 1); g.gain.linearRampToValueAtTime(0, t0 + dur + 1.5);
+      o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + 2);
+    }));
+  }
+  function chime(t0) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine'; o.frequency.value = mtof(CHIMES[Math.floor(Math.random() * CHIMES.length)]);
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.06, t0 + .02); g.gain.exponentialRampToValueAtTime(.0001, t0 + 2.8);
+    o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + 3);
+  }
+  function playLoop() {
+    if (!ac) return;
+    const t = ac.currentTime + .05;
+    master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(0, t);
+    master.gain.linearRampToValueAtTime(muted ? 0 : 1, t + 2); master.gain.setValueAtTime(muted ? 0 : 1, t + TOTAL - 2.5);
+    master.gain.linearRampToValueAtTime(0, t + TOTAL);
+    CHORDS.forEach((c, i) => pad(c, t + i * 7.5, 7.5));
+    for (let k = 1.2; k < TOTAL - 2; k += 1.1 + Math.random() * 1.4) chime(t + k);
+  }
+  document.getElementById('mute').onclick = (e) => {
+    e.stopPropagation(); muted = !muted;
+    if (master) master.gain.cancelScheduledValues(ac.currentTime), master.gain.setTargetAtTime(muted ? 0 : 1, ac.currentTime, .3);
+    e.target.textContent = muted ? '♪ sem som' : '♪ som';
+  };
+
+  /* ---------- Start, loop, restart ---------- */
+  let loopIndex = 0, running = false;
+  function restart() {
+    start = performance.now(); current = -1; loopIndex = 0;
+    SCENES.forEach(([id]) => document.getElementById(id).classList.remove('on'));
+    playLoop();
+  }
+  const startEl = document.getElementById('start');
+  startEl.onclick = (e) => {
+    e.stopPropagation(); startEl.classList.add('gone');
+    try { initAudio(); } catch (err) { /* no audio, video still plays */ }
+    running = true; restart(); document.getElementById('ink').classList.add('on');
+  };
+  addEventListener('click', () => { if (running) restart(); });
+  addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); running ? restart() : startEl.click(); } });
+
+  // Each new loop restarts the music in step with the picture
+  const _tick = tick;
+  tick = function (now) {
+    if (running) {
+      const n = Math.floor((now - start) / 1000 / TOTAL);
+      if (n !== loopIndex) { loopIndex = n; playLoop(); }
+    }
+    drawDust(now);
+    if (!running) { requestAnimationFrame(tick); return; }
+    _tick(now);
+  };
+  // Before the click: only the start screen and the dust
+
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => requestAnimationFrame(tick));
+  // ?autoplay skips the start screen (silent), handy for screen recording
+  if (location.search.includes('autoplay')) { startEl.classList.add('gone'); running = true; start = performance.now(); document.getElementById('ink').classList.add('on'); }
+</script>
+</body>
+</html>
