@@ -15,7 +15,8 @@
 
   AI (needs the Netlify site, not a double-click):
     1. Quick capture: a photo of your notes is read by AI; dictation uses the browser;
-       then AI turns the rough text into notes per infusion
+       then AI turns the rough text into notes per infusion (split by line if the AI is unavailable).
+       Each infusion card also has its own mic (browser dictation, no AI).
     2. "Write with AI" for the blog post / Instagram caption draft
   The browser calls netlify/functions/chat.js, which keeps the OpenAI key on the server.
 -->
@@ -83,35 +84,48 @@
       <!-- ===== NOTES PANEL (the form) ===== -->
       <div id="panelNotes" role="tabpanel" aria-labelledby="tabNotes">
 
-        <!-- Quick capture: talk or snap your paper notes, get notes per infusion -->
-        <details class="capture" id="captureBox" open>
-          <summary>
-            Quick capture
-            <span class="ai-tag">AI</span>
-          </summary>
-          <p class="capture-help">Talk, or take a photo of your paper notes, while you drink. Steep Notes turns them into notes per infusion.</p>
-          <p class="capture-privacy">To make the notes, your text or photo is sent to an AI service (OpenAI). Dictation itself stays in your browser.</p>
-          <div class="capture-actions">
-            <!-- Hidden by script.js in browsers without dictation (Firefox) -->
-            <button class="btn" id="voiceBtn" aria-pressed="false">Dictate</button>
-            <label class="btn" for="notesPhotoInput" id="notesPhotoLabel">Photo of notes</label>
-            <input id="notesPhotoInput" type="file" accept="image/*" capture="environment" class="visually-hidden">
+        <!-- Quick capture: one compact row, so the tea name is on the first screen.
+             For notes on one infusion, each infusion card has its own mic.
+             This box is for several infusions at once (rough notes, or a photo of paper notes).
+             Any of the three buttons opens the text box below. -->
+        <section class="capture" id="captureBox" aria-labelledby="captureTitle">
+          <div class="capture-row">
+            <h3 class="capture-title" id="captureTitle">Quick capture <span class="ai-tag">AI</span></h3>
+            <span class="capture-icons">
+              <!-- Hidden by script.js in browsers without dictation (Firefox) -->
+              <button class="icon-btn" id="voiceBtn" type="button" aria-pressed="false" aria-label="Dictate rough notes" title="Dictate">
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              </button>
+              <label class="icon-btn" for="notesPhotoInput" id="notesPhotoLabel" title="Photo of notes">
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+                <span class="visually-hidden">Photo of paper notes</span>
+              </label>
+              <input id="notesPhotoInput" type="file" accept="image/*" capture="environment" class="visually-hidden">
+              <button class="icon-btn" id="typeBtn" type="button" aria-expanded="false" aria-controls="captureMore" aria-label="Type rough notes" title="Type">
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+              </button>
+            </span>
           </div>
-          <label for="captureText" class="visually-hidden">Rough notes</label>
-          <textarea id="captureText" placeholder="Or type rough notes, e.g. first one floral and thin, second sweeter, pear…"></textarea>
-          <div class="capture-actions">
-            <button class="btn primary" id="captureBtn">Make infusion notes</button>
-            <span class="note" id="captureMsg" style="margin:0" role="status" aria-live="polite"></span>
-          </div>
-          <!-- Shown when the AI can't answer: split the text without AI (new line or "first, second…" = new infusion) -->
-          <div class="capture-fallback" id="captureFallback" hidden>
-            <button class="btn small" type="button" id="splitBtn">Split without AI</button>
-            <span class="note" style="margin:0">Each new line, or "first", "second"…, starts an infusion.</span>
-          </div>
+          <p class="capture-privacy">For several infusions at once. Text and photos go to an AI service (OpenAI); dictation stays in your browser.</p>
 
-          <!-- Filled by JavaScript with the AI result -->
-          <div class="capture-result" id="captureResult" hidden></div>
-        </details>
+          <div id="captureMore" hidden>
+            <label for="captureText" class="visually-hidden">Rough notes</label>
+            <textarea id="captureText" placeholder="e.g. first one floral and thin, second sweeter, pear…"></textarea>
+            <div class="capture-actions">
+              <button class="btn primary" id="captureBtn">Make infusion notes</button>
+              <span class="note" id="captureMsg" style="margin:0" role="status" aria-live="polite"></span>
+            </div>
+            <!-- Shown when the AI is busy or fails: split the text without AI (new line or "first, second…" = new infusion).
+                 When the AI is unavailable, the split happens straight away. -->
+            <div class="capture-fallback" id="captureFallback" hidden>
+              <button class="btn small" type="button" id="splitBtn">Split without AI</button>
+              <span class="note" style="margin:0">Each new line, or "first", "second"…, starts an infusion.</span>
+            </div>
+
+            <!-- Filled by JavaScript with the result -->
+            <div class="capture-result" id="captureResult" hidden></div>
+          </div>
+        </section>
 
         <div class="two-cols">
           <div><label for="fTea">Tea <span class="muted">(required)</span></label><input id="fTea" type="text" placeholder="e.g. Lishan oolong" autocomplete="off" required aria-required="true" aria-describedby="fTeaErr"><p class="field-err" id="fTeaErr" hidden>Give the tea a name to save it.</p></div>
@@ -237,6 +251,9 @@
     </div>
   </div>
 
+  <!-- Read out by screen readers when a steep timer reaches its target -->
+  <p class="visually-hidden" id="timerLive" role="status" aria-live="assertive"></p>
+
   <!-- Small message at the bottom with an Undo button (after replacing or removing infusions) -->
   <div class="toast" id="toast" role="status" aria-live="polite" hidden>
     <span id="toastText"></span>
@@ -304,9 +321,11 @@
     <p>Only in this browser, on this device. Nothing is sent to a server when you save. Clearing the browser's data, using a private window, or changing phone or browser loses them.</p>
     <p><b>Back up</b> from the Notebook now and then. It downloads one file with all your tastings and photos. <b>Restore</b> reads that file back, on this device or a new one.</p>
     <h3>Logging a tasting</h3>
-    <p>Name the tea, then add one card per infusion. The timer next to the seconds fills them in when you stop it. Unsaved changes are kept as a draft until you save or discard them.</p>
+    <p>Name the tea, then add one card per infusion as you go. Tap the mic on a card to dictate that infusion's notes while you taste. Earlier infusions fold into one line; tap one to open it.</p>
+    <p>The timer counts down to the seconds in the field (or to the grey suggestion: the last steep plus 10 s), then vibrates and beeps. Stop it when you pour, and it fills in the real time. With no target it simply counts up. The screen stays on while it runs.</p>
+    <p>Unsaved changes are kept as a draft until you save or discard them.</p>
     <h3>Quick capture and AI</h3>
-    <p>Dictate, type or photograph rough notes, and Steep Notes turns them into one note per infusion. That step, the photo reading and "Write with AI" send your text or photo to an AI service (OpenAI). Dictation runs in your browser. If the AI isn't available, you can split the notes without it.</p>
+    <p>For several infusions at once: dictate, type or photograph rough notes, and Steep Notes turns them into one note per infusion, added after the ones you already have. That step, the photo reading and "Write with AI" send your text or photo to an AI service (OpenAI). Dictation runs in your browser. If the AI isn't available, the notes are split by line instead (a new line, or "first", "second"…, starts an infusion).</p>
     <h3>Share</h3>
     <p>Turns the tasting into a blog post or an Instagram caption, ready to copy or download as Markdown.</p>
     <h3>Seasons</h3>

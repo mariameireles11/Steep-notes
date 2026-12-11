@@ -254,6 +254,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 }
 .timer:hover { border-color: var(--field-line); }
 .timer.running { background: var(--action); border-color: var(--action); color: var(--paper); min-width: 64px; }
+.timer.running.due { background: var(--seal); border-color: var(--seal); color: #fff; }   /* time to pour */
 
 /* Seconds field with a fixed "s" after it */
 .seconds-field { position: relative; display: inline-flex; align-items: center; }
@@ -280,6 +281,24 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .menu button:hover, .menu button:focus-visible { background: var(--panel); }
 
 .infusion .label { margin-top: 10px; }
+
+/* Folded infusion: one line (ordinal · cup colour · seconds · Best · first words). Tap to open. */
+.infusion.folded { padding: 0; }
+.inf-summary {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 8px 12px;
+  border: 0; background: none; border-radius: 18px; cursor: pointer; text-align: left;
+  font: 15px var(--font-text); color: var(--ink);
+}
+.inf-summary:hover { background: var(--bg); }
+.inf-summary .dot { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid rgba(42, 38, 32, .35); flex: 0 0 auto; }
+.inf-summary .muted { white-space: nowrap; }
+.inf-summary .best-mark { color: var(--seal); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.inf-summary .snippet { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); }
+.chev { display: inline-block; color: var(--soft); font-size: 20px; line-height: 1; transition: transform .15s; }
+.inf-title { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 6px 4px; margin-left: -4px; min-height: 44px; font: 700 16px var(--font-text); color: var(--ink); cursor: pointer; border-radius: 8px; }
+.inf-title .chev { transform: rotate(90deg); }
+.inf-title:hover { background: var(--bg); }
+.cup[data-cup] { cursor: pointer; }
 
 /* Cup colour: a radio group (arrow keys move between colours, Tab skips the group) */
 .swatches { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
@@ -395,14 +414,37 @@ pre {
   clip: rect(0 0 0 0); white-space: nowrap;
 }
 
-/* The capture box sits on a soft panel so it reads as "a faster way in" */
-.capture { background: var(--panel); border-color: var(--line); padding: 12px 14px; }
-.capture summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; }
-.capture-help { color: var(--soft); font-size: 14px; margin: 8px 0 4px; }
-.capture-privacy { color: var(--soft); font-size: 12.5px; margin: 0 0 10px; }
+/* Quick capture: one compact row (title + three icon buttons), on a soft panel.
+   The text box opens below when any of the buttons is used. */
+.capture { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px 8px 14px; margin-bottom: 14px; }
+.capture-row { display: flex; align-items: center; gap: 8px; }
+.capture-title { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 15px var(--font-text); }
+.capture-icons { display: flex; gap: 6px; margin-left: auto; }
+.capture-privacy { color: var(--soft); font-size: 12.5px; margin: 2px 0 2px; }
+#captureMore { margin-top: 8px; }
 .capture-fallback { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 4px 0 8px; }
 .capture-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
 .capture-actions label.btn { margin: 0; font-weight: 600; display: inline-flex; align-items: center; }
+
+/* Round icon buttons (mic, camera, pencil): 44px touch targets */
+.icon-btn {
+  width: 44px; height: 44px; border-radius: 999px; padding: 0; cursor: pointer; flex: 0 0 auto;
+  border: 1.5px solid var(--line); background: var(--bg); color: var(--action);
+  display: inline-grid; place-items: center; margin: 0;
+}
+.icon-btn:hover { border-color: var(--field-line); }
+.icon-btn[aria-pressed="true"], .icon-btn[aria-expanded="true"] { background: var(--action); border-color: var(--action); color: var(--paper); }
+.icon-btn.mic[aria-pressed="true"], #voiceBtn[aria-pressed="true"] { background: var(--seal); border-color: var(--seal); color: #fff; animation: listening 1.4s ease-in-out infinite; }
+.icon-btn.busy, .icon-btn[aria-disabled="true"] { opacity: .5; pointer-events: none; }
+@keyframes listening { 50% { box-shadow: 0 0 0 6px rgba(168, 96, 74, .18); } }
+@media (prefers-reduced-motion: reduce) { .icon-btn.mic[aria-pressed="true"], #voiceBtn[aria-pressed="true"] { animation: none; } }
+
+/* Notes with a mic beside them, for dictating while you taste */
+.notes-field { display: flex; gap: 8px; align-items: flex-start; }
+.notes-field textarea { flex: 1; }
+.inf-msg { margin: 4px 0 0; min-height: 0; }
+.inf-msg:empty { display: none; }
+.inf-msg.error { color: var(--danger); font-weight: 600; }
 .capture textarea { background: var(--bg); }
 
 /* Small gold label that marks the places where AI will go */
@@ -480,7 +522,6 @@ pre {
 .note.error { color: var(--danger); font-weight: 600; }
 
 /* Dictate button while listening */
-#voiceBtn[aria-pressed="true"] { background: var(--seal); border-color: var(--seal); color: #fff; }
 
 /* =========================================================
    CSS 10 · SMALL SCREENS FOR THE NEW PARTS
