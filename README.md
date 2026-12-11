@@ -4,6 +4,7 @@ A tea tasting notebook that runs in your browser. Log a tasting one infusion at 
 
 - **Saving:** a tasting saves itself in the notebook once it has a name and a first note; there is no Save button. A new tasting without a name is kept as a draft. **Undo changes** puts an old tasting back as it was when opened. Recent teas are suggested (and one tap away) when you start a new tasting.
 
+- **Welcome page:** `welcome.html` (+ `welcome.css`, `welcome.js`), at `/welcome` on Netlify, says what Steep Notes is in one scroll. A browser with an empty notebook is sent there once; anyone with tastings goes straight to the app. The 亀鷺 seal and "How it works" link back to it.
 - **Three files:** `index.html` (structure), `style.css` (look) and `script.js` (behaviour), in plain HTML, CSS and JavaScript. No frameworks, no build step, no server.
 - **To use it:** download the three files into the same folder and double-click `index.html`. It opens in your browser.
 - **Responsive:** works from 320px phones up to desktop.

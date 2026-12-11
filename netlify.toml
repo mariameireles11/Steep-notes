@@ -8,3 +8,9 @@
 
 [functions]
   node_bundler = "esbuild"
+
+# /welcome serves the welcome page (what Steep Notes is), without ".html" in the address
+[[redirects]]
+  from = "/welcome"
+  to = "/welcome.html"
+  status = 200

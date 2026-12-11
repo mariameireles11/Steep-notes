@@ -27,6 +27,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steep Notes</title>
 
+  <!-- First visit: an empty notebook goes to the welcome page once (welcome.html remembers it was seen).
+       People with tastings or drafts, and every link from the welcome page (#log, #notebook), stay here. -->
+  <script>
+    (function () { try {
+      if (!localStorage.getItem('steepnotes.welcomeSeen') && !/^#(log|notebook)$/.test(location.hash)) {
+        var saved = JSON.parse(localStorage.getItem('steepnotes.v1') || '[]') || [];
+        var drafts = JSON.parse(localStorage.getItem('steepnotes.drafts') || '{}') || {};
+        var own = saved.some(function (t) { return t && !t.sample; });
+        if (!own && !Object.keys(drafts).length) location.replace('welcome.html');
+      }
+    } catch (e) { /* storage blocked: stay in the app */ } })();
+  </script>
+
   <!-- Fonts from Google Fonts: Quicksand for text, Shippori Mincho for kanji -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&family=Shippori+Mincho:wght@400;600&display=swap" rel="stylesheet">
@@ -42,7 +55,7 @@
   <header>
     <div class="wrap bar">
       <div class="brand">
-        <span class="seal" aria-hidden="true">亀<br>鷺</span>
+        <a class="seal" href="welcome.html" title="About Steep Notes"><span aria-hidden="true">亀<br>鷺</span><span class="visually-hidden">About Steep Notes</span></a>
         <h1>Steep Notes</h1>
       </div>
       <span class="season-kanji" id="seasonKanji" aria-hidden="true">冬</span>
@@ -380,6 +393,7 @@
     <p>Turns the tasting into a blog post or an Instagram caption. <b>Share…</b> opens your phone's share sheet with the text and the photo (the text is also copied, since some apps, like Instagram, only take the photo). Copy and Download work everywhere. Sharing also saves the tasting.</p>
     <h3>Seasons</h3>
     <p>Each tasting gets a season from its date and your hemisphere, with a traditional Japanese colour. Change the hemisphere in the Notebook.</p>
+    <p><a href="welcome.html">About Steep Notes</a>: what it is and who it's for, in one page.</p>
     <div class="fb-actions"><button class="btn primary" type="button" id="helpClose">Close</button></div>
   </dialog>
 
