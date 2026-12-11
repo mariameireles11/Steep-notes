@@ -27,16 +27,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Steep Notes</title>
 
-  <!-- First visit: an empty notebook goes to the welcome page once (welcome.html remembers it was seen).
-       People with tastings or drafts, and every link from the welcome page (#log, #notebook), stay here. -->
+  <!-- Opening the site always starts on the welcome page. Links from it (#log, #notebook) open the app,
+       and once the app is open in this tab, reloads stay in the app (e.g. the phone reloads mid-tasting). -->
   <script>
     (function () { try {
-      if (!localStorage.getItem('steepnotes.welcomeSeen') && !/^#(log|notebook)$/.test(location.hash)) {
-        var saved = JSON.parse(localStorage.getItem('steepnotes.v1') || '[]') || [];
-        var drafts = JSON.parse(localStorage.getItem('steepnotes.drafts') || '{}') || {};
-        var own = saved.some(function (t) { return t && !t.sample; });
-        if (!own && !Object.keys(drafts).length) location.replace('welcome.html');
-      }
+      if (/^#(log|notebook)$/.test(location.hash)) sessionStorage.setItem('steepnotes.inApp', '1');
+      else if (!sessionStorage.getItem('steepnotes.inApp')) location.replace('welcome.html');
     } catch (e) { /* storage blocked: stay in the app */ } })();
   </script>
 

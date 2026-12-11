@@ -1,6 +1,6 @@
 /* =========================================================
    STEEP NOTES · WELCOME PAGE BEHAVIOUR
-   1. Remembers that this device has seen the page (index.html stops sending people here)
+   1. Remembers that this device has seen the page (not used for routing now; kept for later)
    2. Paints the header in today's season colour, like the app
    3. Returning visitors (own tastings or drafts on this device): "Welcome back" card
    Reads the same localStorage keys as script.js. Writes only steepnotes.welcomeSeen.

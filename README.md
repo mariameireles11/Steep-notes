@@ -48,7 +48,7 @@ Sem as variáveis, a app funciona na mesma; só a IA e o feedback falham.
 
 - **Feito:** duas avaliações heurísticas (Nielsen) a 11 de dezembro, com média de 3,0 e depois 3,8, e uma análise de fricção e de abandono do fluxo; as correções entraram nos PRs #5 a #11.
 - **Com pessoas reais:** mostrei a app no telemóvel a 3 pessoas amigas que gostam de chá, enquanto lhes servia chá (uma na loja onde trabalha, outra em minha casa); uma delas publica sobre chá e comida. Gostaram muito, sobretudo das fotografias, dos nomes e de poder pesquisar no Notebook.
-  - *"É um bocado too much entrar logo com o log, e se nunca tiver usado? Mas se já tiver usado não quero que me chateiem."* Daqui vieram a página inicial (`/welcome`, só na primeira visita) e o guia ("How it works").
+  - *"É um bocado too much entrar logo com o log, e se nunca tiver usado? Mas se já tiver usado não quero que me chateiem."* Daqui vieram a página inicial (`/welcome`; hoje abre sempre que se entra no site, com Log · Notebook a um toque) e o guia ("How it works").
   - *"Quero editar o que ditei, às vezes engana-se e com barulho é pior."* O ditado já cai numa caixa de texto editável, mas isso não é óbvio.
   - *"Gostava de guardar e depois completar em casa… não quero fechar logo."* A prova grava-se sozinha e pode ser reaberta no Notebook, mas depois de 3 horas a app começa uma prova nova e só oferece "Continue".
   - *"Só partilhar no Insta é chato, gosto de algo mais completo para guardar no Notion ou partilhar num blog."* Já há post em Markdown e download `.md`; cada pessoa quer coisas diferentes, por isso um só formato "completo" não serve.
