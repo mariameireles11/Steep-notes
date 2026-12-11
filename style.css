@@ -162,7 +162,7 @@ input:focus, textarea:focus, select:focus, button:focus-visible {
 .three-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
 .three-cols label { font-weight: 500; color: var(--soft); }
 
-/* Collapsible "Brewing" box */
+/* Collapsible "Details" box (date, vendor, brewing) */
 details { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; }
 summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 
@@ -667,3 +667,6 @@ pre {
 /* Help: contents at the top */
 .help-toc { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 4px 0 8px; font-size: 14px; }
 .help-toc .link { min-height: 36px; }
+
+.details-box summary .muted{font-weight:400;margin-left:6px}
+.details-box[open] summary{margin-bottom:10px}
