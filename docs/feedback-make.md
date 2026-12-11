@@ -50,7 +50,7 @@ Create a **Data store** called `feedback_state` (key: text, field `ts`: number) 
 | 7 | **Google Sheets › Add a row** | Sheet *digest* (headers: `sent_at | answers | summary | positive | neutral | negative | themes | bugs | ideas`). `sent_at` = `{{formatDate(now; "YYYY-MM-DD")}}`, `answers` = `length(split(3.text; newline))`, the rest from step 6; `themes` = `{{join(map(8.themes; "name"); newline)}}`, `bugs` and `ideas` = `{{join(8.bugs; newline)}}`. Step 9 also deletes the oldest rows with a **Delete a Row** whose Sheet Name is picked from the list (it needs the tab's internal id). |
 | 8 | **Data store › Add/replace a record** | Key `last_digest_ts`, `ts` = `{{timestamp}}`. |
 | 9 | **Router**, route *Clean up* (always) → **Google Sheets › Search rows** | Filter: `received_ts` *less than* `{{timestamp - 2592000}}` (30 days). |
-| 10 | **Google Sheets › Delete a row** | Row number from step 9. |
+| 10 | **Google Sheets › Delete a row** | Filter before it: step 9's *Row number* **Exists** (Search Rows returns one empty bundle when nothing matches). Sheet Name picked from the list; Row number from step 9. |
 
 Schedule: **Days of the week**, Monday, 09:00. Also turn on email notifications for scenario errors: a week without a new digest row should mean "fewer than 5 answers", not "it broke".
 
