@@ -7,7 +7,7 @@
    so it never appears in the page and bots can't call it.
 
    In Make: Webhook → Google Sheets (raw log, kept 30 days)
-   → every Monday, once 5+ answers wait, OpenAI themes → email.
+   → every Monday, once 5+ answers wait, OpenAI themes → "digest" tab.
    The steps are in docs/feedback-make.md.
    =========================================================== */
 
