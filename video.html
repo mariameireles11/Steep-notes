@@ -6,7 +6,9 @@
 <title>Steep Notes · 30 s</title>
 <!--
   Steep Notes launch motion, 30 s, 16:9.
-  Animates by itself and loops. Click (or press Space) to restart.
+  Click "Ver com som" to start (browsers only play sound after a click); then it loops.
+  Click or Space restarts. Add ?autoplay to the URL to skip the start screen (silent).
+  Music is generated live with the Web Audio API, so there are no rights issues.
   Colours and fonts come from the app (style.css / script.js).
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -32,8 +34,36 @@
     font-family: var(--font-text);
     overflow: hidden;
   }
-  .scene { position: absolute; inset: 0; opacity: 0; transition: opacity .6s ease; pointer-events: none; }
-  .scene.on { opacity: 1; }
+  .scene { position: absolute; inset: 0; opacity: 0; filter: blur(14px); transform: scale(1.04);
+           transition: opacity 1.1s ease, filter 1.1s ease, transform 7s cubic-bezier(.2,.6,.2,1); pointer-events: none; }
+  .scene.on { opacity: 1; filter: none; transform: scale(1); }
+  #stage { background: radial-gradient(ellipse at 30% 20%, #fffaf0 0%, var(--paper) 45%, #f3ead8 100%); }
+
+  /* Magic: golden dust over everything, a warm glow that breathes */
+  #dust { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+  .glow { position: absolute; width: 900px; height: 900px; border-radius: 50%; left: 50%; top: 50%; margin: -450px 0 0 -450px;
+          background: radial-gradient(circle, rgba(230,200,138,.35), transparent 65%); animation: breathe 6s ease-in-out infinite; pointer-events: none; }
+  @keyframes breathe { 0%,100% { transform: scale(.9); opacity: .6; } 50% { transform: scale(1.15); opacity: 1; } }
+  .kanji-bg { transition: opacity 3s ease, transform 8s ease; opacity: 0 !important; transform: scale(1.15); }
+  .on .kanji-bg { opacity: .07 !important; transform: none; }
+  .shine { background: linear-gradient(100deg, currentColor 40%, #fff6d8 50%, currentColor 60%) 200% 0 / 250% 100%;
+           -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .on .shine { animation: shine 2.4s ease 1.6s both; }
+  @keyframes shine { from { background-position: 200% 0; } to { background-position: -50% 0; } }
+  .cup .bowl { box-shadow: 0 0 0 rgba(230,200,138,0); transition: box-shadow 1.5s ease 3.5s; }
+  .on .cup .bowl { box-shadow: 0 0 50px rgba(230,200,138,.7); }
+  .phone::after { content: ''; position: absolute; inset: -40px; border-radius: 90px; z-index: -1;
+                  background: radial-gradient(circle, rgba(230,200,138,.45), transparent 70%); animation: breathe 5s ease-in-out infinite; }
+
+  /* Start screen: browsers only play sound after a click */
+  #start { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(46,75,113,.9); color: var(--paper);
+           font-family: var(--font-text); transition: opacity .8s ease; }
+  #start.gone { opacity: 0; pointer-events: none; }
+  #start button { font: 700 44px var(--font-text); color: var(--winter); background: var(--paper); border: 0; border-radius: 999px; padding: 28px 64px; cursor: pointer;
+                  box-shadow: 0 0 60px rgba(230,200,138,.6); }
+  #start p { text-align: center; font-size: 26px; margin-top: 28px; opacity: .8; }
+  #mute { position: absolute; right: 30px; top: 30px; z-index: 9; font: 600 22px var(--font-text); background: rgba(255,255,255,.7); color: var(--ink);
+          border: 0; border-radius: 999px; padding: 10px 22px; cursor: pointer; opacity: .5; }
 
   /* Shared bits */
   .eyebrow { font-weight: 700; letter-spacing: .22em; text-transform: uppercase; font-size: 26px; color: var(--seal); }
@@ -139,13 +169,14 @@
   .step .n { width: 64px; height: 64px; border-radius: 50%; background: var(--winter); color: #fff; font-weight: 700; font-size: 30px; display: grid; place-items: center; }
 
   /* ---------- Scene 6: call to action ---------- */
-  #s6 { background: var(--winter); color: var(--paper); }
+  #s6 { background: radial-gradient(ellipse at 50% 40%, #3d5f8c, var(--winter) 70%); color: var(--paper); }
   #s6 .kanji-bg { color: var(--paper); opacity: .07; }
   #s6 .wrap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 40px; }
   .logo { display: flex; align-items: center; gap: 26px; font-size: 64px; font-weight: 700; }
   .logo .k { font-family: var(--font-kanji); font-weight: 600; width: 96px; height: 96px; border-radius: 50%; background: var(--paper); color: var(--winter); display: grid; place-items: center; font-size: 60px; }
   #s6 .big { font-size: 96px; max-width: 1500px; }
   #s6 .big .hl { color: var(--gold); }
+  #s6 .glow { background: radial-gradient(circle, rgba(230,200,138,.25), transparent 65%); }
   .url { font-size: 40px; font-weight: 600; background: var(--paper); color: var(--winter); padding: 22px 48px; border-radius: 999px; }
   .seasons { display: flex; gap: 16px; }
   .seasons i { width: 70px; height: 10px; border-radius: 5px; }
@@ -159,6 +190,7 @@
 
   <!-- 1 · Problem: six cups, same leaves (0–5 s) -->
   <section class="scene" id="s1">
+    <span class="glow" style="left:50%;top:75%"></span>
     <div class="copy">
       <div class="eyebrow rise d1">Provas de chá a sério</div>
       <h1 class="big rise d2" style="margin-top:24px">Seis chávenas.<br><span class="em">As mesmas folhas.</span></h1>
@@ -268,15 +300,19 @@
 
   <!-- 6 · Call to action (26–30 s) -->
   <section class="scene" id="s6">
+    <span class="glow"></span>
     <span class="kanji-bg">茶</span>
     <div class="wrap">
       <div class="logo rise d1"><span class="k">冬</span>Steep Notes</div>
-      <h1 class="big rise d2">Da última chávena ao post:<br><span class="hl">quatro toques.</span></h1>
+      <h1 class="big rise d2">Da última chávena ao post:<br><span class="hl shine">quatro toques.</span></h1>
       <div class="url rise d3">steep-notes.netlify.app</div>
       <div class="seasons rise d4"><i style="background:#a1aebf"></i><i style="background:#d9849b"></i><i style="background:#3f8f68"></i><i style="background:#a35e47"></i></div>
     </div>
   </section>
 
+  <canvas id="dust" width="1920" height="1080"></canvas>
+  <button id="mute" type="button">♪ som</button>
+  <div id="start"><div><button type="button">▶ Ver com som</button><p>Steep Notes · 30 s</p></div></div>
   <div id="bar"></div>
 </div>
 
@@ -304,7 +340,7 @@
     current = i;
   }
 
-  function tick(now) {
+  var tick = function (now) {
     const t = ((now - start) / 1000) % TOTAL;
     let i = 0;
     SCENES.forEach(([, at], j) => { if (t >= at) i = j; });
@@ -317,14 +353,104 @@
 
     bar.style.width = (t / TOTAL * 100) + '%';
     requestAnimationFrame(tick);
+  };
+
+  /* ---------- Golden dust (canvas) ---------- */
+  const cv = document.getElementById('dust'), cx = cv.getContext('2d');
+  const motes = Array.from({ length: 70 }, () => ({
+    x: Math.random() * 1920, y: Math.random() * 1080, r: 1.5 + Math.random() * 4,
+    vy: .15 + Math.random() * .5, vx: (Math.random() - .5) * .3, ph: Math.random() * 6.28
+  }));
+  function drawDust(now) {
+    cx.clearRect(0, 0, 1920, 1080);
+    for (const m of motes) {
+      m.y -= m.vy; m.x += m.vx + Math.sin(now / 2000 + m.ph) * .3;
+      if (m.y < -10) { m.y = 1090; m.x = Math.random() * 1920; }
+      const a = .25 + .55 * (0.5 + 0.5 * Math.sin(now / 600 + m.ph));
+      const g = cx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.r * 4);
+      g.addColorStop(0, `rgba(240,212,150,${a})`); g.addColorStop(1, 'rgba(240,212,150,0)');
+      cx.fillStyle = g; cx.beginPath(); cx.arc(m.x, m.y, m.r * 4, 0, 6.28); cx.fill();
+    }
   }
 
-  function restart() { start = performance.now(); current = -1; SCENES.forEach(([id]) => document.getElementById(id).classList.remove('on')); }
-  addEventListener('click', restart);
-  addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); restart(); } });
+  /* ---------- Relaxed ambient music, generated live (no copyrighted audio) ----------
+     Soft pad chords (Fmaj7 → Am7 → Dm9 → Bbmaj7, 7.5 s each) + gentle pentatonic chimes, through an echo. */
+  let ac = null, master = null, muted = false;
+  const mtof = (n) => 440 * Math.pow(2, (n - 69) / 12);
+  const CHORDS = [[53, 57, 60, 64], [57, 60, 64, 67], [50, 57, 60, 64, 65], [46, 53, 57, 62]];
+  const CHIMES = [72, 74, 77, 79, 81, 84, 86];
+  function initAudio() {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    master = ac.createGain(); master.gain.value = 0;
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200;
+    const delay = ac.createDelay(); delay.delayTime.value = .45;
+    const fb = ac.createGain(); fb.gain.value = .42;
+    const wet = ac.createGain(); wet.gain.value = .35;
+    master.connect(lp); lp.connect(ac.destination);
+    lp.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(ac.destination);
+  }
+  function pad(notes, t0, dur) {
+    notes.forEach((n) => [-4, 4].forEach((det) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = det < 0 ? 'sine' : 'triangle'; o.frequency.value = mtof(n); o.detune.value = det;
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.035, t0 + 2.5);
+      g.gain.setValueAtTime(.035, t0 + dur - 1); g.gain.linearRampToValueAtTime(0, t0 + dur + 1.5);
+      o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + 2);
+    }));
+  }
+  function chime(t0) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine'; o.frequency.value = mtof(CHIMES[Math.floor(Math.random() * CHIMES.length)]);
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.06, t0 + .02); g.gain.exponentialRampToValueAtTime(.0001, t0 + 2.8);
+    o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + 3);
+  }
+  function playLoop() {
+    if (!ac) return;
+    const t = ac.currentTime + .05;
+    master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(0, t);
+    master.gain.linearRampToValueAtTime(muted ? 0 : 1, t + 2); master.gain.setValueAtTime(muted ? 0 : 1, t + TOTAL - 2.5);
+    master.gain.linearRampToValueAtTime(0, t + TOTAL);
+    CHORDS.forEach((c, i) => pad(c, t + i * 7.5, 7.5));
+    for (let k = 1.2; k < TOTAL - 2; k += 1.1 + Math.random() * 1.4) chime(t + k);
+  }
+  document.getElementById('mute').onclick = (e) => {
+    e.stopPropagation(); muted = !muted;
+    if (master) master.gain.cancelScheduledValues(ac.currentTime), master.gain.setTargetAtTime(muted ? 0 : 1, ac.currentTime, .3);
+    e.target.textContent = muted ? '♪ sem som' : '♪ som';
+  };
 
-  // Wait for fonts so the first frame is not in a fallback font
-  (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { start = performance.now(); requestAnimationFrame(tick); });
+  /* ---------- Start, loop, restart ---------- */
+  let loopIndex = 0, running = false;
+  function restart() {
+    start = performance.now(); current = -1; loopIndex = 0;
+    SCENES.forEach(([id]) => document.getElementById(id).classList.remove('on'));
+    playLoop();
+  }
+  const startEl = document.getElementById('start');
+  startEl.onclick = (e) => {
+    e.stopPropagation(); startEl.classList.add('gone');
+    try { initAudio(); } catch (err) { /* no audio, video still plays */ }
+    running = true; restart();
+  };
+  addEventListener('click', () => { if (running) restart(); });
+  addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); running ? restart() : startEl.click(); } });
+
+  // Each new loop restarts the music in step with the picture
+  const _tick = tick;
+  tick = function (now) {
+    if (running) {
+      const n = Math.floor((now - start) / 1000 / TOTAL);
+      if (n !== loopIndex) { loopIndex = n; playLoop(); }
+    }
+    drawDust(now);
+    if (!running) { requestAnimationFrame(tick); return; }
+    _tick(now);
+  };
+  // Before the click: only the start screen and the dust
+
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => requestAnimationFrame(tick));
+  // ?autoplay skips the start screen (silent), handy for screen recording
+  if (location.search.includes('autoplay')) { startEl.classList.add('gone'); running = true; start = performance.now(); }
 </script>
 </body>
 </html>
