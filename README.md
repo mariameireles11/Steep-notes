@@ -1,6 +1,8 @@
 # Steep Notes
 
-A tea tasting notebook that runs in your browser. Log a tasting one infusion at a time (steep timer with a target, vibration and beep, screen kept awake; earlier infusions fold into one line), then turn it into a blog post or an Instagram caption in Markdown.
+A tea tasting notebook that runs in your browser. Log a tasting one infusion at a time (steep timer with a target, vibration and beep, screen kept awake; earlier infusions fold into one line; **Next steep** adds the next infusion and starts its timer), then **Finish** (rating, takeaway, photo) and share it as a blog post or an Instagram caption in Markdown, through the phone's share sheet (text + photo) or Copy/Download.
+
+- **Saving:** a tasting saves itself in the notebook once it has a name and a first note; there is no Save button. A new tasting without a name is kept as a draft. **Undo changes** puts an old tasting back as it was when opened. Recent teas are suggested (and one tap away) when you start a new tasting.
 
 - **Three files:** `index.html` (structure), `style.css` (look) and `script.js` (behaviour), in plain HTML, CSS and JavaScript. No frameworks, no build step, no server.
 - **To use it:** download the three files into the same folder and double-click `index.html`. It opens in your browser.

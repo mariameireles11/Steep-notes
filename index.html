@@ -128,9 +128,13 @@
         </section>
 
         <div class="two-cols">
-          <div><label for="fTea">Tea <span class="muted">(required)</span></label><input id="fTea" type="text" placeholder="e.g. Lishan oolong" autocomplete="off" required aria-required="true" aria-describedby="fTeaErr"><p class="field-err" id="fTeaErr" hidden>Give the tea a name to save it.</p></div>
+          <div><label for="fTea">Tea <span class="muted">(required)</span></label><input id="fTea" type="text" placeholder="e.g. Lishan oolong" autocomplete="off" list="teaList" required aria-required="true" aria-describedby="fTeaErr"><p class="field-err" id="fTeaErr" hidden>Give the tea a name to save it.</p></div>
           <div><label for="fDate">Date</label><input id="fDate" type="date"></div>
         </div>
+        <!-- Tea names from your notebook: suggestions while typing, and the last three as one-tap chips
+             (a chip also fills vendor and brewing, like "Taste again") -->
+        <datalist id="teaList"></datalist>
+        <div class="recent-teas" id="recentTeas" role="group" aria-label="Recent teas" hidden></div>
 
         <div class="field">
           <label for="fVendor">Vendor or origin <span class="muted">(optional)</span></label>
@@ -151,42 +155,39 @@
 
         <!-- Filled by JavaScript: one card per infusion -->
         <div id="infusions"></div>
-        <button class="btn add-infusion" id="addInfusion">+ Add infusion</button>
-
-        <div class="field">
-          <label for="fTakeaway">Takeaway</label>
-          <input id="fTakeaway" type="text" placeholder="One line you'd say to a friend">
+        <!-- Once the last infusion has something in it, this becomes "Next steep":
+             it adds the next infusion and starts its timer in one tap -->
+        <div class="add-row">
+          <button class="btn add-infusion" id="addInfusion">+ Add infusion</button>
+          <button class="link" type="button" id="addPlain" hidden>Add without timer</button>
         </div>
 
-        <div class="field" role="group" aria-labelledby="ratingLabel">
-          <span class="label" id="ratingLabel">Rating</span>
-          <div class="stars" id="stars"></div>
-        </div>
-
-        <div class="field" role="group" aria-labelledby="photoLabel">
-          <span class="label" id="photoLabel">Photo <span class="muted">(optional)</span></span>
-          <div class="photo">
-            <img id="photoImg" alt="Photo of this tea" hidden>
-            <label class="btn" for="photoInput" style="margin:0">Add photo</label>
-            <input id="photoInput" type="file" accept="image/*" class="visually-hidden">
-            <button class="btn ghost" id="photoRemove" hidden>Remove photo</button>
-          </div>
-        </div>
+        <!-- Rating, takeaway and photo are asked when you finish (bottom bar → Finish).
+             This line shows what's there and opens the same sheet. -->
+        <button class="finish-summary" type="button" id="finishSummary" aria-haspopup="dialog">
+          <span class="label">Rating · takeaway · photo</span>
+          <span class="fs-body" id="finishSummaryBody"></span>
+          <span class="chev" aria-hidden="true">›</span>
+        </button>
       </div>
 
       <!-- ===== SHARE PANEL (post or caption) ===== -->
       <div id="panelDraft" role="tabpanel" aria-labelledby="tabDraft" hidden>
+        <!-- Share, Copy and Download also save the tasting in your notebook -->
         <div class="draft-tools">
           <div class="seg format-switch" role="group" aria-label="Format">
             <button data-format="post" aria-pressed="true">Post</button>
             <button data-format="caption" aria-pressed="false">Caption</button>
           </div>
           <span class="spacer"></span>
+          <!-- Phone share sheet (text + photo). Hidden where the browser can't share; then Copy is the main button. -->
+          <button class="btn primary" id="shareBtn" hidden>Share…</button>
           <button class="btn primary" id="copyBtn">Copy post</button>
         </div>
         <div class="draft-tools">
           <button class="btn small" id="aiDraftBtn"><span class="ai-tag" aria-hidden="true">AI</span> Write with AI</button>
           <button class="btn small" id="downloadBtn">Download .md</button>
+          <button class="btn small" id="downloadPhotoBtn" hidden>Download photo</button>
         </div>
         <p class="note" id="aiDraftMsg" role="status" aria-live="polite" style="margin:0 0 10px"></p>
         <pre id="markdownOut" tabindex="0" aria-label="Post or caption text"></pre>
@@ -194,7 +195,7 @@
           <span class="note" id="aiDraftState" style="margin:0"></span>
           <button class="btn small ghost" id="templateBtn" hidden>Back to template</button>
         </div>
-        <p class="note" id="photoNote" hidden>The photo stays on this device. The Markdown links to it by file name, so attach it when you publish.</p>
+        <p class="note" id="photoNote" hidden>The Markdown links to the photo by file name. "Share…" sends the photo with the text; otherwise download the photo and keep it next to the .md.</p>
       </div>
     </section>
 
@@ -237,11 +238,12 @@
       <button class="fb-fab" id="fbOpen" type="button" aria-label="Leave feedback" title="Leave feedback" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5z"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M8.5 8.5h7M8.5 12h4.5"/></svg>
       </button>
-      <!-- Log screen: status, Discard/Delete, Save -->
+      <!-- Log screen: status, Discard / Undo changes / Delete, Finish.
+           A named tasting saves itself as you go; Finish asks the closing questions. -->
       <span class="bar-items" id="logBarItems">
         <span class="save-msg" id="saveMsg" role="status" aria-live="polite"></span>
         <span id="deleteArea"></span>
-        <button class="btn primary" id="saveBtn">Save</button>
+        <button class="btn primary" id="saveBtn" aria-haspopup="dialog">Finish</button>
       </span>
       <!-- Notebook screen: messages, New tasting -->
       <span class="bar-items" id="bookBarItems" hidden>
@@ -313,6 +315,54 @@
   </dialog>
 
 <!-- =========================================================
+       HTML 5b · FINISH TASTING
+       Opened from Finish (bottom bar) or the "Rating · takeaway · photo" line.
+       Everything is optional. Save keeps it in the notebook; Save & share opens Share.
+       ========================================================= -->
+  <dialog class="fb finish" id="finishDialog" aria-labelledby="finishTitle">
+    <h2 class="fb-title" id="finishTitle" tabindex="-1">Finish tasting</h2>
+    <p class="sub">All optional. You can change it later.</p>
+
+    <!-- Only shown when the tea has no name yet -->
+    <div class="field" id="finishTeaRow" hidden>
+      <label for="fTeaFinish">Tea</label>
+      <input id="fTeaFinish" type="text" placeholder="e.g. Lishan oolong" autocomplete="off" list="teaList">
+      <p class="note" style="margin-top:4px">Without a name it's saved as "Untitled tea".</p>
+    </div>
+
+    <div class="field" role="group" aria-labelledby="ratingLabel">
+      <span class="label" id="ratingLabel">Rating</span>
+      <div class="stars" id="stars"></div>
+    </div>
+
+    <div class="field">
+      <label for="fTakeaway">Takeaway</label>
+      <div class="notes-field">
+        <input id="fTakeaway" type="text" placeholder="One line you'd say to a friend">
+        <button class="icon-btn mic" type="button" id="takeawayMic" aria-pressed="false" aria-label="Dictate the takeaway" title="Dictate" hidden></button>
+      </div>
+      <p class="note inf-msg" id="takeawayMsg" role="status" aria-live="polite"></p>
+    </div>
+
+    <div class="field" role="group" aria-labelledby="photoLabel">
+      <span class="label" id="photoLabel">Photo</span>
+      <div class="photo">
+        <img id="photoImg" alt="Photo of this tea" hidden>
+        <label class="btn" for="photoInput" style="margin:0" id="photoAddLabel">Add photo</label>
+        <input id="photoInput" type="file" accept="image/*" class="visually-hidden">
+        <button class="btn ghost" id="photoRemove" hidden>Remove photo</button>
+      </div>
+    </div>
+
+    <div class="fb-actions finish-actions">
+      <button class="btn ghost" type="button" id="finishLater">Keep tasting</button>
+      <span class="spacer"></span>
+      <button class="btn" type="button" id="finishSave">Save</button>
+      <button class="btn primary" type="button" id="finishShare">Save &amp; share</button>
+    </div>
+  </dialog>
+
+<!-- =========================================================
        HTML 6 · HOW IT WORKS (opened from "How it works" links)
        ========================================================= -->
   <dialog class="fb help" id="helpDialog" aria-labelledby="helpTitle">
@@ -321,13 +371,13 @@
     <p>Only in this browser, on this device. Nothing is sent to a server when you save. Clearing the browser's data, using a private window, or changing phone or browser loses them.</p>
     <p><b>Back up</b> from the Notebook now and then. It downloads one file with all your tastings and photos. <b>Restore</b> reads that file back, on this device or a new one.</p>
     <h3>Logging a tasting</h3>
-    <p>Name the tea, then add one card per infusion as you go. Tap the mic on a card to dictate that infusion's notes while you taste. Earlier infusions fold into one line; tap one to open it.</p>
+    <p>Name the tea (your recent teas are one tap away), then steep. Tap the mic on a card to dictate that infusion's notes while you taste. <b>Next steep</b> adds the next infusion and starts its timer in one tap. Earlier infusions fold into one line; tap one to open it.</p>
     <p>The timer counts down to the seconds in the field (or to the grey suggestion: the last steep plus 10 s), then vibrates and beeps. Stop it when you pour, and it fills in the real time. With no target it simply counts up. The screen stays on while it runs.</p>
-    <p>Unsaved changes are kept as a draft until you save or discard them.</p>
+    <p>Once the tea has a name, the tasting saves itself in your notebook as you go. Without a name it's kept as a draft. When you've finished the tea, tap <b>Finish</b> to add a rating, a takeaway and a photo, then save or share. Changed an old tasting by mistake? <b>Undo changes</b> puts it back as it was when you opened it.</p>
     <h3>Quick capture and AI</h3>
     <p>For several infusions at once: dictate, type or photograph rough notes, and Steep Notes turns them into one note per infusion, added after the ones you already have. That step, the photo reading and "Write with AI" send your text or photo to an AI service (OpenAI). Dictation runs in your browser. If the AI isn't available, the notes are split by line instead (a new line, or "first", "second"…, starts an infusion).</p>
     <h3>Share</h3>
-    <p>Turns the tasting into a blog post or an Instagram caption, ready to copy or download as Markdown.</p>
+    <p>Turns the tasting into a blog post or an Instagram caption. <b>Share…</b> opens your phone's share sheet with the text and the photo (the text is also copied, since some apps, like Instagram, only take the photo). Copy and Download work everywhere. Sharing also saves the tasting.</p>
     <h3>Seasons</h3>
     <p>Each tasting gets a season from its date and your hemisphere, with a traditional Japanese colour. Change the hemisphere in the Notebook.</p>
     <div class="fb-actions"><button class="btn primary" type="button" id="helpClose">Close</button></div>

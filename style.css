@@ -584,3 +584,45 @@ pre {
 .fb-mark { font: 44px/1 var(--font-kanji); color: var(--seal); margin-bottom: 8px; }
 .fb-done .fb-title:focus { outline: none; }
 @media print { .fb-fab { display: none; } }
+
+/* =========================================================
+   CSS · SHORTER FLOW (Next steep, recent teas, Finish sheet)
+   ========================================================= */
+
+/* Recent teas: one tap fills the tea, vendor and brewing */
+.recent-teas { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: -6px 0 14px; font-size: 14px; }
+.chip {
+  min-height: 36px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--panel); color: var(--ink); font: 600 14px var(--font-text); cursor: pointer;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.chip:hover { border-color: var(--field-line); }
+
+/* Next steep + Add without timer */
+.add-row { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-bottom: 16px; }
+.add-row .add-infusion { margin-bottom: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.add-row .add-infusion[data-next="true"] { border-style: solid; border-color: var(--action); }
+.add-row .link { min-height: 40px; font-size: 14px; }
+
+/* Stopping the timer brings the mic forward */
+.icon-btn.mic.nudge { animation: nudge .5s ease-in-out 3; border-color: var(--action); }
+@keyframes nudge { 50% { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .icon-btn.mic.nudge { animation: none; } }
+
+/* "Rating · takeaway · photo" line at the end of the form */
+.finish-summary {
+  width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; text-align: left;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--bg); padding: 10px 12px; margin-bottom: 14px;
+  font: 15px var(--font-text); color: var(--ink); cursor: pointer;
+}
+.finish-summary:hover { background: var(--panel); }
+.finish-summary .label { margin: 0; grid-column: 1; }
+.finish-summary .fs-body { grid-column: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.finish-summary .fs-stars { color: var(--seal); letter-spacing: 1px; }
+.finish-summary .chev { grid-column: 2; grid-row: 1 / span 2; }
+
+/* Finish sheet */
+.finish .fb-title:focus { outline: none; }
+.finish .notes-field input { flex: 1; }
+.finish-actions { align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.finish-actions .spacer { flex: 1; }
