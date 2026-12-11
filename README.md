@@ -25,8 +25,17 @@ Na pesquisa de 4 de dezembro (desk research em fóruns e comunidades de chá, n�
 - **Dados:** `localStorage` no próprio browser, sem contas nem servidor. Para não perder dados, há backup e restauro num ficheiro `.json`.
 - **IA:** `netlify/functions/chat.js` chama a OpenAI (`gpt-5.4-mini`). A chave fica no servidor, nunca no código do browser.
 - **Voz:** Web Speech API, o reconhecimento de voz do próprio browser. Grátis e sem enviar áudio para a IA.
-- **Feedback:** um formulário envia para um webhook do Make, que guarda numa Google Sheet e escreve um resumo semanal.
+- **Feedback:** formulário → Make (ver abaixo).
 - **Deploy:** Netlify, porque corre as functions (o GitHub Pages só serve ficheiros estáticos).
+
+### Feedback com Make
+
+O botão de feedback envia para `netlify/functions/feedback.js`, que reencaminha para o Make. Lá correm dois cenários:
+
+- **A · Receção (imediato):** webhook `steep-notes-feedback` → nova linha no separador `raw` da Google Sheet *Steep Notes feedback*, com `received_ts`.
+- **B · Resumo semanal (segundas, 09:00):** data store `last_digest_ts` → respostas desde o último resumo (Search rows) → Text aggregator → só segue com 5 ou mais respostas, ou ao fim de 21 dias → Make AI Toolkit (resumo, temas, bugs e ideias em JSON) → Parse JSON → linha no separador `digest`. Uma segunda rota apaga as respostas com mais de 30 dias.
+
+Porquê o Make: foi sugestão do professor e o fluxo fica visual. O resumo vai para a Sheet e não por email, porque o Make bloqueia SMTP com contas Google. A IA é a do Make porque a conta OpenAI não tem crédito. Passo a passo em [docs/feedback-make.md](docs/feedback-make.md).
 
 ## Como correr localmente
 
