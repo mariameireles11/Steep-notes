@@ -16,6 +16,8 @@
      JS 10 drawing the Notebook screen
      JS 11 switching screens, messages, Undo
      JS 12 events (clicks and typing)
+     JS 12b back up and restore, storage space
+     JS 12c how it works, first visit
      JS 13 start
      JS 14 feedback (small button bottom left → Make)
    The AI calls go through netlify/functions/chat.js, which holds
@@ -44,10 +46,10 @@ const LIQUOR = [
 
 // Seasons in Japanese colours: kanji, name, colour, light tint for the header, colour name
 const SEASONS = {
-  winter: { kanji: '冬', name: 'Winter', color: '#2e4b71', tint: '#a1aebf', colorName: '藍 ai' },
-  spring: { kanji: '春', name: 'Spring', color: '#d9849b', tint: '#eec8d2', colorName: '桜 sakura' },
-  summer: { kanji: '夏', name: 'Summer', color: '#3f8f68', tint: '#a9cdbb', colorName: '若竹 wakatake' },
-  autumn: { kanji: '秋', name: 'Autumn', color: '#a35e47', tint: '#d6b7ac', colorName: '柿渋 kakishibu' }
+  winter: { kanji: '冬', name: 'Winter', color: '#2e4b71', tint: '#a1aebf', colorName: '藍 ai, indigo' },
+  spring: { kanji: '春', name: 'Spring', color: '#d9849b', tint: '#eec8d2', colorName: '桜 sakura, cherry blossom' },
+  summer: { kanji: '夏', name: 'Summer', color: '#3f8f68', tint: '#a9cdbb', colorName: '若竹 wakatake, young bamboo' },
+  autumn: { kanji: '秋', name: 'Autumn', color: '#a35e47', tint: '#d6b7ac', colorName: '柿渋 kakishibu, persimmon' }
 };
 
 // Example tastings shown the first time, so the app isn't empty
@@ -307,15 +309,24 @@ function toMarkdown(t, kind) {
 const AI_URL = '/.netlify/functions/chat';
 
 // Sends one job to the function and returns its answer.
-// If anything fails, it throws an Error whose message is ready to show.
-async function callAI(payload) {
+// If anything fails, it throws an Error whose message is ready to show,
+// with error.code = 'unavailable' (AI can't answer at all right now), 'busy',
+// 'cancelled' or 'failed'. Details for the developer go to the console.
+async function callAI(payload, controller = new AbortController()) {
+  const fail = (code, message, devNote) => {
+    if (devNote) console.warn('[Steep Notes AI]', devNote);
+    const error = new Error(message);
+    error.code = code;
+    return error;
+  };
+
   // Opened with a double-click (file://): there is no server, so no AI
   if (location.protocol === 'file:') {
-    throw new Error('AI only works on the Netlify site. Everything else works offline.');
+    throw fail('unavailable', "AI isn't available when the app is opened as a file.", 'Open the Netlify site, or run "netlify dev".');
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 60000);   // give up after 60 s
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, 60000);   // give up after 60 s
   let response;
   try {
     response = await fetch(AI_URL, {
@@ -325,19 +336,40 @@ async function callAI(payload) {
       signal: controller.signal
     });
   } catch (e) {
-    throw new Error(e.name === 'AbortError'
-      ? 'The AI took too long to answer. Try again.'
-      : 'No connection to the AI. Check your internet and try again.');
+    if (e.name === 'AbortError' && !timedOut) throw fail('cancelled', 'Cancelled.');
+    throw e.name === 'AbortError'
+      ? fail('busy', 'The AI took too long to answer. Try again.')
+      : fail('failed', 'No internet connection. Check it and try again.');
   } finally {
     clearTimeout(timer);
   }
 
-  if (response.status === 404) {
-    throw new Error('The AI function was not found. It only runs on Netlify (or with "netlify dev").');
-  }
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.message || 'The AI could not answer (error ' + response.status + '). Try again.');
-  return data;
+  if (response.ok) return data;
+  // 404: no function on this site. 503: no credit or no key (see chat.js).
+  if (response.status === 404 || response.status === 503 || data.error === 'unavailable') {
+    throw fail('unavailable', "AI isn't available right now.", data.detail || 'AI function missing or not set up (status ' + response.status + ').');
+  }
+  if (response.status === 429) throw fail('busy', 'The AI is busy. Try again in a minute.');
+  throw fail('failed', data.message || "The AI couldn't answer this time. Try again.", 'Status ' + response.status);
+}
+
+// Busy state for an AI button: the button stays active and becomes "Cancel"
+let aiController = null;
+function startAI(button, busyText, msgEl) {
+  aiController = new AbortController();
+  button.dataset.label = button.innerHTML;
+  button.textContent = 'Cancel';
+  button.setAttribute('aria-busy', 'true');
+  button.classList.add('cancellable');
+  showMsg(msgEl, busyText);
+  return aiController;
+}
+function stopAI(button) {
+  aiController = null;
+  if (button.dataset.label) button.innerHTML = button.dataset.label;
+  button.removeAttribute('aria-busy');
+  button.classList.remove('cancellable');
 }
 
 // Loading state for a button: disables it and swaps its label while waiting
@@ -385,24 +417,25 @@ function makeDraft(t, kind) {
 
 async function writeDraftWithAI() {
   const button = $('aiDraftBtn');
+  if (aiController) { aiController.abort(); return; }   // second tap = cancel
   const kind = format;
   const tasting = copyOf(current);
   if (!tasting.infusions.some((inf) => inf.notes.trim())) {
     showMsg($('aiDraftMsg'), 'Add some notes first, so the AI has something to write from.', true);
     return;
   }
-  setBusy(button, true, 'Writing…');
-  showMsg($('aiDraftMsg'), 'The AI is writing your ' + (kind === 'caption' ? 'caption' : 'post') + '…');
+  const controller = startAI(button, 'The AI is writing your ' + (kind === 'caption' ? 'caption' : 'post') + '…', $('aiDraftMsg'));
   try {
     // Was: "// AQUI ENTRA A IA" (template only)
-    const data = await callAI({ task: 'draft', kind, tasting });
+    const data = await callAI({ task: 'draft', kind, tasting }, controller);
     aiDrafts[tasting.id + '|' + kind] = { text: data.markdown, basedOn: fingerprint(tasting) };
     showMsg($('aiDraftMsg'), '');
     renderMarkdown();
   } catch (error) {
-    showMsg($('aiDraftMsg'), error.message + ' The template draft is still here.', true);
+    if (error.code === 'cancelled') showMsg($('aiDraftMsg'), 'Cancelled. The template draft is still here.');
+    else showMsg($('aiDraftMsg'), error.message + ' The template draft below is ready to copy.', true);
   } finally {
-    setBusy(button, false);
+    stopAI(button);
   }
 }
 
@@ -500,7 +533,7 @@ async function capturePhoto(file) {
     $('captureText').value = (before ? before + '\n' : '') + data.text;
     showMsg($('captureMsg'), 'Read. Check the text, then make infusion notes.');
   } catch (error) {
-    showMsg($('captureMsg'), error.message, true);
+    showMsg($('captureMsg'), error.message + ' Type or dictate your notes instead.', true);
   } finally {
     label.classList.remove('busy');
     label.removeAttribute('aria-disabled');
@@ -510,25 +543,72 @@ async function capturePhoto(file) {
 
 // Rough text → notes per infusion: [{ notes, seconds, color, best }]
 async function makeInfusionNotes() {
+  const button = $('captureBtn');
+  if (aiController) { aiController.abort(); return; }   // second tap = cancel
   const text = $('captureText').value.trim();
   if (!text) { showMsg($('captureMsg'), 'Dictate, add a photo or type something first.', true); return; }
-  const button = $('captureBtn');
-  setBusy(button, true, 'Making notes…');
-  showMsg($('captureMsg'), '');
+  $('captureFallback').hidden = true;
+  const controller = startAI(button, 'Making notes…', $('captureMsg'));
   try {
     // Was: "// AQUI ENTRA A IA" (example result)
-    const data = await callAI({ task: 'notes', text });
+    const data = await callAI({ task: 'notes', text }, controller);
     if (!data.infusions || !data.infusions.length) {
       showMsg($('captureMsg'), 'The AI found no infusions in that text. Add a bit more detail.', true);
       return;
     }
+    showMsg($('captureMsg'), '');
     captureResult = data.infusions;
     renderCaptureResult();
   } catch (error) {
-    showMsg($('captureMsg'), error.message, true);
+    if (error.code === 'cancelled') { showMsg($('captureMsg'), 'Cancelled.'); return; }
+    // The AI can't help now: offer the same result without it
+    showMsg($('captureMsg'), error.message + ' Your text is still here.', true);
+    $('captureFallback').hidden = false;
   } finally {
-    setBusy(button, false);
+    stopAI(button);
   }
+}
+
+// Splits rough notes into infusions without AI.
+// A new line starts an infusion; on one line, words like "first", "second",
+// "next" (or "primeira", "segunda"…) do. "45 s" becomes the steep time,
+// "best" marks the best infusion.
+const STEP_WORDS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth',
+  '1st', '2nd', '3rd', '\\d+th', 'next', 'then', 'last',
+  'primeir[ao]', 'segund[ao]', 'terceir[ao]', 'quart[ao]', 'quint[ao]', 'sext[ao]', 'sétim[ao]', 'oitav[ao]', 'a seguir', 'depois'];
+function splitLocally(text) {
+  let parts = text.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+  if (parts.length < 2) {
+    const marker = new RegExp('(?:^|[.,;!?]\\s*|\\s)(?=(?:' + STEP_WORDS.join('|') + ')\\b)', 'i');
+    parts = text.split(marker).map((x) => x.trim()).filter(Boolean);
+  }
+  const lead = new RegExp('^(?:' + STEP_WORDS.join('|') + ')\\b\\s*(?:one|steep|infusion|cup|infusão|chávena)?\\s*[:,.-]?\\s*', 'i');
+  return parts.map((part) => {
+    const time = part.match(/(\d+)\s*(?:s|sec|secs|seconds|segundos)\b/i);
+    const notes = part.replace(lead, '').replace(/^[-–•\d.)\s]+/, '')
+      .replace(time ? time[0] : /$^/, '')
+      .replace(/,?\s*\b(?:the best|best|the one|a melhor|melhor)\b/i, '')
+      .replace(/\s+([,.;])/g, '$1').replace(/[\s,;.]+$/, '').trim();
+    return {
+      notes: notes ? notes.charAt(0).toUpperCase() + notes.slice(1) : part,
+      seconds: time ? time[1] : '',
+      color: 1,
+      best: /\b(best|the one|melhor)\b/i.test(part)
+    };
+  }).filter((inf) => inf.notes);
+}
+
+function splitWithoutAI() {
+  const text = $('captureText').value.trim();
+  if (!text) { showMsg($('captureMsg'), 'Dictate or type something first.', true); return; }
+  const infusions = splitLocally(text);
+  // only one "best"
+  let seen = false;
+  infusions.forEach((inf) => { if (inf.best && seen) inf.best = false; if (inf.best) seen = true; });
+  $('captureFallback').hidden = true;
+  showMsg($('captureMsg'), 'Split without AI. Check the result.');
+  captureResult = infusions;
+  renderCaptureResult();
 }
 
 function renderCaptureResult() {
@@ -563,6 +643,7 @@ let drafts = {};
 try { drafts = JSON.parse(readSetting(DRAFTS_KEY) || '{}') || {}; } catch (e) { drafts = {}; }
 
 let baseline = '';        // the open tasting as it was when opened or last saved (JSON)
+let statusError = '';     // a problem that stays in the status line until it's fixed (e.g. storage full)
 let lastSavedAt = null;   // time of the last Save in this visit
 
 const asJson = (t) => JSON.stringify(t);
@@ -607,8 +688,10 @@ function openTasting(tasting, editing) {
 function renderStatus() {
   const dirty = isDirty();
   const msg = $('saveMsg');
-  if (!msg.flashing) {
-    msg.textContent = dirty ? 'Unsaved changes, kept on this device'
+  msg.classList.toggle('error', Boolean(statusError) && !msg.flashing);
+  if (statusError && !msg.flashing) msg.textContent = statusError;
+  else if (!msg.flashing) {
+    msg.textContent = dirty ? 'Unsaved, kept on this device'
       : lastSavedAt ? 'Saved · ' + lastSavedAt
       : isEditing ? 'Saved on this device'
       : 'Not in your notebook yet';
@@ -627,8 +710,10 @@ function renderStatus() {
 
 function renderLog() {
   $('logTitle').textContent = isEditing ? 'Edit tasting' : 'New tasting';
-  const position = book.findIndex((b) => b.id === current.id);
-  $('tastingNo').textContent = 'TASTING NO. ' + String(position > -1 ? position + 1 : book.length + 1).padStart(2, '0');
+  renderTastingNo();
+  $('againBtn').hidden = !isEditing;
+  showTeaError(false);
+  $('captureFallback').hidden = true;
 
   $('fTea').value = current.tea;
   $('fVendor').value = current.vendor;
@@ -649,6 +734,20 @@ function renderLog() {
   renderStars();
   renderPhoto();
   renderMarkdown();
+}
+
+// "TASTING NO. 04": counts only your own tastings, never the samples
+function renderTastingNo() {
+  const own = book.filter((b) => !b.sample);
+  const position = own.findIndex((b) => b.id === current.id);
+  const n = position > -1 ? position + 1 : own.length + 1;
+  $('tastingNo').textContent = current.sample ? 'SAMPLE TASTING' : 'TASTING NO. ' + String(n).padStart(2, '0');
+}
+
+// The "Give the tea a name" message next to the Tea field (stays until there is a name)
+function showTeaError(show) {
+  $('fTeaErr').hidden = !show;
+  if (show) $('fTea').setAttribute('aria-invalid', 'true'); else $('fTea').removeAttribute('aria-invalid');
 }
 
 // A small SVG cup filled with the liquor colour
@@ -676,6 +775,7 @@ function renderInfusions() {
             <input class="seconds" type="text" inputmode="numeric" placeholder="sec" aria-label="${ordinal(i + 1)} infusion, steep time in seconds"
                    data-seconds="${i}" value="${escapeHtml(inf.seconds)}"><span aria-hidden="true">s</span>
           </span>
+          ${timerButton(i)}
           <button class="best" data-best="${i}" aria-pressed="${inf.best}" aria-label="Best infusion">${inf.best ? '★' : '☆'} Best</button>
           ${current.infusions.length > 1 ? `
           <button class="more" data-more="${i}" aria-haspopup="true" aria-expanded="false" aria-label="More for ${ordinal(i + 1)} infusion">⋯</button>
@@ -693,6 +793,45 @@ function renderInfusions() {
       </div>
     </div>`).join('');
   renderCups();
+}
+
+/* Steep timer: tap to start, tap again to stop and fill the seconds.
+   One timer at a time. */
+let steepTimer = null;   // { i, start, tick }
+
+function timerButton(i) {
+  const running = steepTimer && steepTimer.i === i;
+  const label = running ? formatTimer(Date.now() - steepTimer.start) : '';
+  return `<button class="timer${running ? ' running' : ''}" data-timer="${i}" aria-pressed="${Boolean(running)}"
+            aria-label="${running ? 'Stop timer and fill the seconds' : 'Start steep timer for the ' + ordinal(i + 1) + ' infusion'}">
+    ${running ? `<span class="timer-time">${label}</span>` : `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 9v4l2.5 2M9.5 2.5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`}
+  </button>`;
+}
+
+function formatTimer(ms) {
+  const sec = Math.floor(ms / 1000);
+  return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+}
+
+function toggleTimer(i) {
+  if (steepTimer) {
+    const { i: was, start, tick } = steepTimer;
+    clearInterval(tick);
+    steepTimer = null;
+    if (was === i) {                                        // stop: fill the seconds
+      if (current.infusions[i]) current.infusions[i].seconds = String(Math.max(1, Math.round((Date.now() - start) / 1000)));
+      renderInfusions();
+      renderMarkdown();
+      document.querySelector(`[data-timer="${i}"]`)?.focus();
+      return;
+    }
+  }
+  steepTimer = { i, start: Date.now(), tick: setInterval(() => {
+    const el = document.querySelector(`[data-timer="${i}"] .timer-time`);
+    if (el && steepTimer) el.textContent = formatTimer(Date.now() - steepTimer.start);
+  }, 250) };
+  renderInfusions();
+  document.querySelector(`[data-timer="${i}"]`)?.focus();
 }
 
 function renderStars() {
@@ -728,13 +867,12 @@ function renderMarkdown() {
 // Bottom bar, left of Save: "Discard changes" when there are some, "Delete" for saved tastings
 function renderDeleteArea() {
   const area = $('deleteArea');
-  if (view === 'draft') { area.innerHTML = ''; return; }   // keep the bar short in Draft
   if (confirmingDelete) {
     area.innerHTML = `<span class="confirm">Delete for good? <button class="btn danger" id="deleteYes">Delete</button><button class="btn ghost" id="deleteNo">Keep</button></span>`;
     return;
   }
   area.innerHTML =
-    (isDirty() ? `<button class="btn ghost" id="discardBtn">Discard changes</button>` : '') +
+    (isDirty() ? `<button class="btn ghost" id="discardBtn">Discard</button>` : '') +
     (isEditing && !isDirty() ? `<button class="btn ghost" id="deleteBtn">Delete</button>` : '');
 }
 
@@ -754,9 +892,7 @@ function setView(name) {
   $('tabDraft').setAttribute('aria-selected', isDraft);
   $('tabNotes').tabIndex = isDraft ? -1 : 0;
   $('tabDraft').tabIndex = isDraft ? 0 : -1;
-  // Bottom bar: Notes → Save is the main action. Draft → Copy is, Save stays next to it.
-  $('copyBtn').hidden = !isDraft;
-  $('saveBtn').classList.toggle('primary', !isDraft);
+  // The bottom bar stays the same in both views (Save); Copy sits at the top of the Share panel
   renderDeleteArea();
 }
 
@@ -776,14 +912,23 @@ function renderBook() {
     ? `${total} tasting${total > 1 ? 's' : ''} on this device${samples ? `, ${samples} of them sample${samples > 1 ? 's' : ''} you can delete` : ''}.`
     : 'Nothing logged yet.') + (unsavedNew.length ? ` ${unsavedNew.length} unsaved draft${unsavedNew.length > 1 ? 's' : ''}.` : '');
   $('hemisphere').value = hemisphere;
+  renderBackupNote();
+  renderStorageWarning();
 
   if (!entries.length) {
     $('seasonGroups').innerHTML = '<div class="empty">Your tastings will show up here.</div>';
     return;
   }
 
-  // 1. Sort newest first
-  const sorted = entries.slice().sort((a, b) => b.date.localeCompare(a.date));
+  // 1. Keep what matches the search, sorted newest first
+  const query = $('search').value.trim().toLowerCase();
+  const matches = (t) => !query || [t.tea, t.vendor, t.takeaway, ...t.infusions.map((inf) => inf.notes)]
+    .join(' ').toLowerCase().includes(query);
+  const sorted = entries.filter(matches).sort((a, b) => b.date.localeCompare(a.date));
+  if (!sorted.length) {
+    $('seasonGroups').innerHTML = `<div class="empty">No tastings match “${escapeHtml(query)}”.</div>`;
+    return;
+  }
 
   // 2. Put them into season groups (keeps the newest-first order)
   const groups = [];
@@ -834,7 +979,8 @@ function showScreen(name) {
   const isLog = name === 'log';
   $('viewLog').hidden = !isLog;
   $('viewBook').hidden = isLog;
-  $('saveBar').hidden = !isLog;
+  $('logBarItems').hidden = !isLog;
+  $('bookBarItems').hidden = isLog;
   $('tabLog').setAttribute('aria-pressed', isLog);
   $('tabBook').setAttribute('aria-pressed', !isLog);
   if (!isLog) { renderBook(); hideToast(); }
@@ -883,6 +1029,7 @@ let undoAction = null;
 function showToast(text, onUndo) {
   undoAction = onUndo;
   $('toastText').textContent = text;
+  $('toastUndo').hidden = !onUndo;          // a message with nothing to undo shows no button
   $('toast').hidden = false;
   clearTimeout(showToast.timer);
   showToast.timer = setTimeout(hideToast, 10000);
@@ -894,9 +1041,11 @@ $('toastUndo').onclick = () => { if (undoAction) undoAction(); hideToast(); };
 function measureBars() {
   const root = document.documentElement.style;
   root.setProperty('--header-h', document.querySelector('header').offsetHeight + 'px');
-  if (!$('saveBar').hidden) root.setProperty('--bar-h', $('saveBar').offsetHeight + 'px');
+  root.setProperty('--bar-h', $('saveBar').offsetHeight + 'px');
 }
 window.addEventListener('resize', measureBars);
+// The bar changes height when its content changes (Discard, Delete?, long messages)
+if (window.ResizeObserver) new ResizeObserver(measureBars).observe($('saveBar'));
 
 
 /* ===========================================================
@@ -922,6 +1071,7 @@ const fieldMap = { fTea: 'tea', fVendor: 'vendor', fDate: 'date', fTakeaway: 'ta
 Object.entries(fieldMap).forEach(([inputId, key]) => {
   $(inputId).addEventListener('input', (e) => {
     current[key] = e.target.value;
+    if (key === 'tea' && current.tea.trim()) showTeaError(false);
     renderMarkdown();
   });
 });
@@ -951,7 +1101,9 @@ $('infusions').addEventListener('click', (e) => {
   const button = e.target.closest('button');
   if (!button) return;
 
-  if (button.dataset.best !== undefined) {           // only one infusion can be "Best"
+  if (button.dataset.timer !== undefined) {
+    toggleTimer(Number(button.dataset.timer));
+  } else if (button.dataset.best !== undefined) {           // only one infusion can be "Best"
     const i = Number(button.dataset.best);
     const turnOn = !current.infusions[i].best;
     current.infusions.forEach((inf) => { inf.best = false; });
@@ -968,6 +1120,7 @@ $('infusions').addEventListener('click', (e) => {
     if (open) menu.querySelector('button').focus();
   } else if (button.dataset.remove !== undefined) {   // remove, with Undo
     const i = Number(button.dataset.remove);
+    if (steepTimer) { clearInterval(steepTimer.tick); steepTimer = null; }
     const before = copyOf(current.infusions);
     current.infusions.splice(i, 1);
     renderInfusions();
@@ -1021,19 +1174,19 @@ $('stars').onclick = (e) => {
   document.querySelector(`[data-rating="${n}"]`).focus();
 };
 
-// Photo: shrink it to max 900px so it fits in browser storage
+// Photo: shrink it to max 800px so it fits in browser storage
 $('photoInput').onchange = (e) => {
   const file = e.target.files[0];
   if (!file) return;
   const img = new Image();
   const url = URL.createObjectURL(file);
   img.onload = () => {
-    const scale = Math.min(1, 900 / Math.max(img.width, img.height));
+    const scale = Math.min(1, 800 / Math.max(img.width, img.height));
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(img.width * scale);
     canvas.height = Math.round(img.height * scale);
     canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-    current.photo = canvas.toDataURL('image/jpeg', 0.72);
+    current.photo = canvas.toDataURL('image/jpeg', 0.7);
     URL.revokeObjectURL(url);
     renderPhoto();
     renderMarkdown();
@@ -1097,8 +1250,8 @@ $('downloadAllBtn').onclick = () => {
 // Save (button, or Ctrl/⌘ + S anywhere on the Log screen)
 function saveTasting() {
   if (!current.tea.trim()) {
-    flash($('saveMsg'), 'Give the tea a name first');
     setView('notes');
+    showTeaError(true);
     $('fTea').focus();
     return;
   }
@@ -1114,8 +1267,10 @@ function saveTasting() {
   delete drafts[current.id];
   storeDrafts();
   $('logTitle').textContent = 'Edit tasting';
+  statusError = ok ? '' : "Not saved on this device: storage is full or blocked. Back up from the Notebook and remove some photos.";
+  renderTastingNo();
+  $('againBtn').hidden = false;
   renderStatus();
-  if (!ok) flash($('saveMsg'), 'Saved for this visit only. Storage is full or blocked');
 }
 $('saveBtn').onclick = saveTasting;
 document.addEventListener('keydown', (e) => {
@@ -1142,22 +1297,44 @@ $('deleteArea').onclick = (e) => {
   if (id === 'deleteBtn') { confirmingDelete = true; renderDeleteArea(); }
   if (id === 'deleteNo')  { confirmingDelete = false; renderDeleteArea(); }
   if (id === 'deleteYes') {
+    const index = book.findIndex((b) => b.id === current.id);
+    const removed = book[index];
     book = book.filter((b) => b.id !== current.id);
     saveBook(book);
     delete drafts[current.id];
     storeDrafts();
     openTasting(blankTasting(), false);
     showScreen('book');
+    showToast('Deleted “' + (removed.tea || 'Untitled tea') + '”', () => {
+      book.splice(index, 0, removed);
+      saveBook(book);
+      renderBook();
+    });
   }
 };
 
-// Notebook: new tasting, open a card, change hemisphere
-$('newBtn').onclick = () => {
-  openTasting(blankTasting(), false);
+// New tasting (Notebook bar or Log screen). Unsaved changes stay as a draft.
+function startNew(tasting = blankTasting()) {
+  const keptDraft = isDirty();
+  openTasting(tasting, false);
   showScreen('log');
   measureBars();
   $('fTea').focus();
+  if (keptDraft) flash($('saveMsg'), 'Your other tasting is kept as a draft in the Notebook');
+}
+$('newBtn').onclick = () => startNew();
+$('logNewBtn').onclick = () => startNew();
+
+// Taste again: a new tasting of the same tea, with vendor and brewing filled in
+$('againBtn').onclick = () => {
+  const t = blankTasting();
+  Object.assign(t, { tea: current.tea, vendor: current.vendor, grams: current.grams, ml: current.ml, temp: current.temp });
+  startNew(t);
+  $('fDate').focus();
 };
+
+// Notebook: open a card, search, change hemisphere
+$('search').addEventListener('input', renderBook);
 
 $('seasonGroups').onclick = (e) => {
   const card = e.target.closest('.card');
@@ -1180,6 +1357,103 @@ $('hemisphere').onchange = (e) => {
 
 
 /* ===========================================================
+   JS 12b · BACK UP AND RESTORE, STORAGE SPACE
+   Back up = one .json file with every tasting (photos included).
+   Restore reads it back: tastings with the same id are replaced,
+   new ones are added. Undo puts the notebook back as it was.
+   =========================================================== */
+
+const BACKUP_KEY = 'steepnotes.lastBackup';
+const STORAGE_LIMIT = 5 * 1024 * 1024;   // most browsers give a site about 5 MB
+
+// Rough size of what this site keeps in the browser (2 bytes per character)
+function storageUsed() {
+  let chars = 0;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      chars += key.length + (localStorage.getItem(key) || '').length;
+    }
+  } catch (e) { return 0; }
+  return chars * 2;
+}
+
+function renderStorageWarning() {
+  const share = storageUsed() / STORAGE_LIMIT;
+  const warn = $('storageWarn');
+  warn.hidden = share < 0.8;
+  if (!warn.hidden) {
+    warn.textContent = 'Storage is ' + Math.round(share * 100) + '% full. Back up now, then remove photos you don’t need, or new tastings may not save.';
+  }
+}
+
+function renderBackupNote() {
+  const last = readSetting(BACKUP_KEY);
+  const own = book.filter((b) => !b.sample).length;
+  $('backupNote').textContent = !own ? 'Back up saves every tasting, with photos, in one file you can restore.'
+    : last ? 'Last backup: ' + niceDate(last) + '.'
+    : 'No backup yet. Your notes live only in this browser.';
+}
+
+$('backupBtn').onclick = () => {
+  const backup = { app: 'steep-notes', version: 1, exportedAt: new Date().toISOString(), hemisphere, tastings: book };
+  const blob = new Blob([JSON.stringify(backup)], { type: 'application/json' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'steep-notes-backup-' + today() + '.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  writeSetting(BACKUP_KEY, today());
+  renderBackupNote();
+  flash($('bookMsg'), 'Backup downloaded');
+};
+
+$('restoreInput').onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  let tastings;
+  try {
+    const data = JSON.parse(await file.text());
+    tastings = Array.isArray(data) ? data : data.tastings;
+    if (!Array.isArray(tastings) || tastings.some((t) => !t || typeof t !== 'object' || !t.id)) throw new Error('shape');
+    tastings = tastings.map(upgradeOldEntry);
+  } catch (err) {
+    showToast('That file isn’t a Steep Notes backup. Nothing changed.', null);
+    return;
+  }
+  const before = copyOf(book);
+  let added = 0, updated = 0;
+  tastings.forEach((t) => {
+    const i = book.findIndex((b) => b.id === t.id);
+    if (i > -1) { book[i] = t; updated++; } else { book.push(t); added++; }
+  });
+  const ok = saveBook(book);
+  renderBook();
+  showToast((ok ? 'Restored ' : 'Restored for this visit only (storage full): ') + added + ' new, ' + updated + ' updated', () => {
+    book = before;
+    saveBook(book);
+    renderBook();
+  });
+};
+
+/* ===========================================================
+   JS 12c · HOW IT WORKS, FIRST VISIT
+   =========================================================== */
+
+const INTRO_KEY = 'steepnotes.introSeen';
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-help]')) { $('helpDialog').showModal(); $('helpTitle').focus(); $('helpDialog').scrollTop = 0; }
+});
+$('helpClose').onclick = () => $('helpDialog').close();
+$('helpDialog').addEventListener('click', (e) => { if (e.target === $('helpDialog')) $('helpDialog').close(); });
+$('intro').hidden = Boolean(readSetting(INTRO_KEY));
+$('introClose').onclick = () => { writeSetting(INTRO_KEY, '1'); $('intro').hidden = true; };
+
+$('splitBtn').onclick = splitWithoutAI;
+
+
+/* ===========================================================
    JS 13 · START
    Runs once when the page opens: brings back the tasting you
    were working on, or starts a new one (never opens a sample).
@@ -1198,7 +1472,7 @@ measureBars();
 
 /* ===========================================================
    JS 14 · FEEDBACK
-   The round button in the bottom-left corner opens a short form.
+   The round button at the left of the bottom bar opens a short form.
    It sends to netlify/functions/feedback.js, which forwards to a
    Make webhook (Google Sheet → weekly OpenAI summary in the Sheet).
    Nothing from the notebook is sent: only what is typed here and
