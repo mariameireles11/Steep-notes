@@ -113,5 +113,13 @@
 /* This page is "About", not a screen of the app: plain links instead of tabs */
 .brand-text { display: flex; flex-direction: column; line-height: 1.1; }
 .w-about { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink); opacity: .7; }
-.welcome nav.w-nav { background: none; padding: 0; gap: 2px; }
-.w-nav a { text-decoration: underline; text-underline-offset: 3px; padding: 0 8px; }
+.welcome nav.w-nav { background: none; padding: 0; gap: 4px; }
+.w-nav a { gap: 6px; padding: 0 10px; text-decoration: none; }
+.w-nav a .t { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+.w-nav a .arr { font-weight: 500; transition: transform .15s; }
+.w-nav a:hover .arr { transform: translateX(2px); }
+@media (max-width: 430px) {
+  .welcome nav.w-nav { gap: 0; margin-left: auto; }
+  .w-nav a { padding: 0 6px; gap: 4px; font-size: 14px; }
+  .brand-name { font-size: 21px; }
+}
