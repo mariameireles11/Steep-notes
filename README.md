@@ -43,7 +43,7 @@ Sem as variáveis, a app funciona na mesma; só a IA e o feedback falham.
 
 - **Feito:** duas avaliações heurísticas (Nielsen) a 11 de dezembro, com média de 3,0 e depois 3,8, e uma análise de fricção e de abandono do fluxo; as correções entraram nos PRs #5 a #11.
 - **Com pessoas reais:** mostrei a app no telemóvel a 3 pessoas amigas que gostam de chá, enquanto lhes servia chá; uma delas publica sobre chá e comida. Gostaram das fotografias, dos nomes e da pesquisa no Notebook. O que pediram, e o que mudou:
-  - *"É um bocado too much entrar logo com o log."* → página inicial `/welcome` e guia "How it works".
+  - *"É um bocado too much entrar logo com o log."* → página inicial `/welcome` (abre sempre que se entra no site, com Log · Notebook a um toque) e guia "How it works".
   - *"Quero editar o que ditei, com barulho engana-se."* → nota realçada depois de ditar e botão **Fix words** (PR #17).
   - *"Gostava de guardar e depois completar em casa."* → a prova fica em *To finish* até ao Finish, sem limite de horas (PR #17).
   - *"Só partilhar no Insta é chato."* → cada pessoa quer coisas diferentes, por isso há três formatos à escolha: Instagram, Blog · Substack e Notion (PR #17).
