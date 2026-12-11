@@ -51,9 +51,9 @@ Sem as variáveis, a app funciona na mesma; só a IA e o feedback falham.
   - *"É um bocado too much entrar logo com o log, e se nunca tiver usado? Mas se já tiver usado não quero que me chateiem."* Daqui vieram a página inicial (`/welcome`, só na primeira visita) e o guia ("How it works").
   - *"Quero editar o que ditei, às vezes engana-se e com barulho é pior."* O ditado já cai numa caixa de texto editável, mas isso não é óbvio.
   - *"Gostava de guardar e depois completar em casa… não quero fechar logo."* A prova grava-se sozinha e pode ser reaberta no Notebook, mas depois de 3 horas a app começa uma prova nova e só oferece "Continue".
-  - *"Só partilhar no Insta é chato, gosto de algo mais completo para guardar no Notion ou partilhar num blog."* Já há post em Markdown e download `.md`; falta perceber o que é "mais completo".
+  - *"Só partilhar no Insta é chato, gosto de algo mais completo para guardar no Notion ou partilhar num blog."* Já há post em Markdown e download `.md`; cada pessoa quer coisas diferentes, por isso um só formato "completo" não serve.
 - **Ainda não há métricas de uso.**
-- **A seguir:** tornar a edição do ditado visível, deixar uma prova "por acabar" sem limite de horas, perceber que post serve para Notion e blog, observar 2 ou 3 colegas a usar a app, testar a partilha num Android e carregar crédito na OpenAI para a IA voltar a funcionar em produção.
+- **A seguir:** tornar a edição do ditado visível, deixar uma prova "por acabar" sem limite de horas, formatos de exportação à escolha de cada pessoa (Notion, blog, Instagram), observar 2 ou 3 colegas a usar a app, testar a partilha num Android e carregar crédito na OpenAI para a IA voltar a funcionar em produção.
 
 ## Autor
 
