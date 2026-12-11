@@ -275,6 +275,57 @@
   #start { background: rgba(239,230,210,.94); color: #2a2620; }
   #start button { font: 400 30px var(--font-kanji); background: none; color: #2a2620; border: 1.5px solid #2a2620; padding: 18px 44px; box-shadow: none; }
   #start p { font-size: 16px; letter-spacing: .3em; }
+
+  /* =========================================================
+     LAYOUT GRID: two columns on one centre line (y = 540).
+     Text column: x 200–960. Object column: centred on x = 1400.
+     ========================================================= */
+  .big { font-size: 84px !important; line-height: 1.22; }
+  .mid { font-size: 32px; line-height: 1.4; }
+  .eyebrow { font-size: 20px; margin-bottom: 8px; }
+  .brush { width: 320px; height: 30px; margin-top: 22px; }
+  .step { align-items: flex-start; gap: 22px; }
+  .step .n { width: 46px; height: 46px; font-size: 20px; margin-top: 22px; flex: none; }
+
+  #s1 .copy, #s2 .copy, .side { position: absolute; left: 200px; top: 0; bottom: 0; width: 760px;
+    display: flex; flex-direction: column; justify-content: center; gap: 0; }
+  .side > * + * { margin-top: 28px; }
+  #s1 .copy h1 { margin-top: 16px !important; }
+  #s2 .copy h1 + h1 { margin-top: 0 !important; }
+
+  /* Scene 1: cups, centred on the object column */
+  .cups { left: 1020px; right: auto; width: 760px; top: 440px; bottom: auto; height: 200px; gap: 30px; }
+  .cup { height: 200px; }
+  .cup .bowl { height: 110px; bottom: 40px; border-width: 3px; border-radius: 0 0 90px 90px; }
+  .cup .num { font-size: 22px; }
+  .cup .steam { height: 46px; width: 3px; }
+
+  /* Scene 2: sheet, centred */
+  .paper { right: auto; left: 1180px; top: 250px; width: 440px; height: 580px; padding: 50px 42px; }
+  .paper .row { height: 78px; font-size: 24px; }
+  .paper .row b { width: 44px; }
+  .scribble { height: 9px; }
+  .pen-drop { right: 230px; bottom: 210px; width: 12px; height: 180px; }
+
+  /* Phone: 380 × 780, centred on x = 1400, y = 540 */
+  .phone { right: auto; left: 1210px; top: 150px; width: 290px; height: 600px; zoom: 1.3; }
+  .phone { left: calc(1210px / 1.3); top: calc(150px / 1.3); }
+
+  /* CTA */
+  #s6 .big { font-size: 88px !important; }
+  #s6 .wrap { gap: 40px; }
+  .logo { font-size: 40px; } .logo .k { width: 64px; height: 64px; font-size: 38px; }
+  .url { font-size: 28px; padding: 16px 40px; }
+  .seasons i { width: 56px; height: 5px; }
+
+  /* Step number sits above the headline, so every line starts at x = 200 */
+  .step { flex-direction: column; gap: 18px; }
+  .step .n { margin-top: 0; }
+
+  /* Seal on the right margin, clear of the objects */
+  #seal { right: 90px; bottom: 80px; }
+  #seal .v { font-size: 18px; }
+  #seal .stamp { width: 52px; height: 52px; font-size: 30px; }
 </style>
 </head>
 <body>
