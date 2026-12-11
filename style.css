@@ -101,6 +101,7 @@ header {
   font: 14px/1.05 var(--font-kanji);
   text-align: center;
   padding-top: 3px;
+  display: block; text-decoration: none;   /* it's a link to the welcome page */
 }
 
 h1 { font-size: 24px; margin: 0; white-space: nowrap; }

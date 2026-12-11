@@ -1,0 +1,141 @@
+<!doctype html>
+<!--
+  STEEP NOTES · welcome page (/welcome)
+  ------------------------------------------------------------
+  What Steep Notes is, in one scroll. Shown once to people whose notebook is empty
+  (index.html sends them here), and always reachable from the 亀鷺 seal and "How it works".
+  Log · Notebook sit at the top, like in the app. People who already have tastings also get a "Welcome back" card.
+  Uses style.css for colours, fonts, header and buttons; welcome.css for the page itself.
+  Every link back to the app ends in #log or #notebook, so index.html never sends people here again.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Steep Notes · a tasting notebook for the tea table</title>
+  <meta name="description" content="Talk while you sip. Steep Notes keeps a note for each infusion, times the next one, and turns the session into a post when the pot is empty.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&family=Shippori+Mincho:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="welcome.css">
+</head>
+
+<body class="welcome">
+  <header>
+    <div class="wrap bar">
+      <a class="brand brand-link" href="index.html#log">
+        <span class="seal" aria-hidden="true">亀<br>鷺</span>
+        <span class="brand-name">Steep Notes</span>
+      </a>
+      <span class="season-kanji" id="seasonKanji" aria-hidden="true">冬</span>
+      <!-- Same two screens as the app's own tabs -->
+      <nav aria-label="Screens" class="w-nav">
+        <a href="index.html#log">Log</a>
+        <a href="index.html#notebook">Notebook</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- Returning visitors only -->
+    <section class="wrap back" id="backCard" hidden aria-labelledby="backTitle">
+      <div class="back-card">
+        <p class="back-title" id="backTitle">Welcome back.</p>
+        <p class="back-last" id="backLast"></p>
+        <div class="back-actions">
+          <a class="btn primary" href="index.html#log">+ New tasting</a>
+          <a class="btn" href="index.html#notebook">Notebook</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1 · Hero -->
+    <section class="hero" aria-labelledby="heroTitle">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="kicker">A tasting notebook for the tea table</p>
+          <h1 id="heroTitle">Every steep, written down.</h1>
+          <p class="lede">Talk while you sip. Steep Notes keeps a note for each infusion, times the next one, and turns the session into a post when the pot is empty.</p>
+          <div class="cta">
+            <a class="btn primary big" href="index.html#log">Start a tasting</a>
+            <a class="btn big" href="#how">See how it works</a>
+          </div>
+          <p class="fine">Free · no account · works on your phone</p>
+        </div>
+
+        <!-- A tasting, drawn: what the Log screen holds -->
+        <div class="demo" aria-hidden="true">
+          <div class="demo-head"><b>Lishan oolong</b><span>TASTING NO. 12</span></div>
+          <div class="demo-cups"><i style="background:#efe3a6"></i><i style="background:#e6c35a"></i><i style="background:#d08a2c"></i></div>
+          <div class="demo-row"><b>1 · 45 s</b> Floral, thin, a bit of cream.</div>
+          <div class="demo-row"><b>2 · 55 s</b> Sweeter. Pear, long finish. <em>Best</em></div>
+          <div class="demo-row listening">
+            <svg viewBox="0 0 24 24" width="22" height="22"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <span>3 · listening… “toasty now, rice”</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2 · How it works -->
+    <section class="wrap block" id="how" aria-labelledby="howTitle">
+      <h2 id="howTitle">Three steps, one pot</h2>
+      <ol class="steps">
+        <li><span class="num" aria-hidden="true">一</span><div><h3>Steep</h3><p>Name the tea and pour. <b>Next steep</b> adds the infusion and starts its timer. The screen stays on.</p></div></li>
+        <li><span class="num" aria-hidden="true">二</span><div><h3>Speak</h3><p>Tap the mic and say what you taste. One note per infusion, no typing with wet hands.</p></div></li>
+        <li><span class="num" aria-hidden="true">三</span><div><h3>Share</h3><p>Finish with a rating and a photo. Get a blog post or an Instagram caption, ready to send.</p></div></li>
+      </ol>
+
+      <figure class="share-demo">
+        <div class="share-tabs" aria-hidden="true"><span class="on">Instagram caption</span><span>Blog post</span></div>
+        <p>Lishan oolong, three steeps on a grey morning.<br>Floral and thin at first, then pear and a long sweet finish. Steep two was the one.<br>★★★★☆ #oolong #teatasting</p>
+        <figcaption class="visually-hidden">Example of a caption made from a tasting</figcaption>
+      </figure>
+    </section>
+
+    <!-- 3 · Seasons -->
+    <section class="wrap block" aria-labelledby="seasonsTitle">
+      <h2 id="seasonsTitle">A notebook that follows the seasons</h2>
+      <p class="soft">Each tasting takes its season from the date, with a traditional Japanese colour. Your year of tea, at a glance.</p>
+      <ul class="seasons">
+        <li style="--c:#2e4b71"><span class="k" aria-hidden="true">冬</span><span><b>Winter</b><small>Lishan oolong</small></span></li>
+        <li style="--c:#d9849b;--k:#a8506a"><span class="k" aria-hidden="true">春</span><span><b>Spring</b><small>Shincha</small></span></li>
+        <li style="--c:#3f8f68;--k:#2f6e50"><span class="k" aria-hidden="true">夏</span><span><b>Summer</b><small>Bai Mudan</small></span></li>
+        <li style="--c:#a35e47"><span class="k" aria-hidden="true">秋</span><span><b>Autumn</b><small>Dancong</small></span></li>
+      </ul>
+    </section>
+
+    <!-- 4 · Yours -->
+    <section class="wrap block" aria-labelledby="yoursTitle">
+      <div class="yours">
+        <h2 id="yoursTitle">Yours, not ours</h2>
+        <ul>
+          <li><b>No account.</b> Open it and start.</li>
+          <li><b>Notes stay on your phone,</b> in this browser. Nothing is sent when you save.</li>
+          <li><b>Back up to one file</b> and restore it on a new phone. Do it now and then: clearing the browser's data erases your notes.</li>
+          <li><b>Export Markdown,</b> so your notes go wherever you write.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 5 · Who it's for -->
+    <section class="wrap block" aria-labelledby="whoTitle">
+      <h2 id="whoTitle">For people who taste slowly</h2>
+      <p class="soft">And for people who write about it: on a blog, a Substack or a feed. If you've ever forgotten which steep was the good one, this is for you.</p>
+    </section>
+
+    <!-- 6 · Last call + honest note -->
+    <section class="wrap block last" aria-label="Start">
+      <a class="btn primary big" href="index.html#log">Start a tasting</a>
+      <p class="soft small">A free prototype, still growing. Some AI features may be paused. Send feedback from the round button in the app.</p>
+    </section>
+  </main>
+
+  <footer class="wrap w-foot">
+    <span class="foot-seal" aria-hidden="true">亀鷺</span>
+    <span>Steep Notes · made by Maria</span>
+  </footer>
+
+  <script src="welcome.js"></script>
+</body>
+</html>

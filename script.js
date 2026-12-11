@@ -1248,7 +1248,10 @@ function renderBook() {
   const entries = book.concat(unsavedNew);
   const total = book.length;
   const samples = book.filter((b) => b.sample).length;
-  $('bookSummary').textContent = (total
+  // Only the samples so far: say what they are for, so the Notebook reads as an example, not someone else's data
+  $('bookSummary').textContent = (total && samples === total
+    ? `Nothing of yours yet. These ${total} example tasting${total > 1 ? 's' : ''} show what a notebook looks like; delete them whenever you like.`
+    : total
     ? `${total} tasting${total > 1 ? 's' : ''} on this device${samples ? `, ${samples} of them sample${samples > 1 ? 's' : ''} you can delete` : ''}.`
     : 'Nothing logged yet.') + (unsavedNew.length ? ` ${unsavedNew.length} unsaved draft${unsavedNew.length > 1 ? 's' : ''}.` : '');
   $('hemisphere').value = hemisphere;
@@ -1959,6 +1962,9 @@ if (lastId && (drafts[lastId] || lastSaved)) {
 } else {
   openTasting(blankTasting(), false);
 }
+// Coming from the welcome page's "Notebook" link
+if (location.hash === '#notebook') showScreen('book');
+if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 measureBars();
 
 
